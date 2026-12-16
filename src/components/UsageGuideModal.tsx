@@ -318,6 +318,19 @@ export function UsageGuideModal({
                 <strong>Jadwal pembayaran &amp; Ringkasan angka</strong>: memperlihatkan rincian
                 angsuran tiap periode serta ringkasan singkat dalam bahasa Indonesia sederhana.
               </li>
+              <li>
+                <strong>Kartu setara bunga flat &amp; grafik</strong>: kartu setara flat adalah cara
+                hitung alternatif untuk memahami angka, bukan angka pembanding tawaran. Grafik
+                rincian biaya menunjukkan komposisi pokok, bunga, biaya awal, dan biaya rutin. Kurva
+                sisa utang menunjukkan penurunan utang dan bagian bunga dibanding pokok tiap cicilan
+                (tersedia untuk cicilan bulanan).
+              </li>
+              <li>
+                <strong>Bandingkan tawaran</strong>: setelah menekan Hitung, tekan{' '}
+                <strong>Tambah ke perbandingan</strong>. Ulangi untuk tawaran lain (maksimal 3),
+                lalu baca tabel <strong>Bandingkan Tawaran</strong>. Tabel hanya menampilkan angka
+                dan tidak menyatakan tawaran mana yang lebih baik.
+              </li>
             </ul>
           </section>
 

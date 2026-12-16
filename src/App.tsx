@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
+import { CompareSection } from './components/CompareSection.tsx';
 import { CreditCapacitySection } from './components/CreditCapacitySection.tsx';
 import { DemoStepperBar, type DemoStepConfig } from './components/DemoStepperBar.tsx';
 import { OfferForm } from './components/OfferForm.tsx';
@@ -26,6 +27,7 @@ import { OFFER_SCENARIO_GROUPS, type OfferScenario } from './lib/offerScenarios.
 import { buildDeterministicSummary } from './lib/summaryGuard.ts';
 import type {
   CalculationResult,
+  ComparedOffer,
   OfferInput,
   OfferRawFields,
   ValidationIssue,
@@ -49,47 +51,61 @@ const EMPTY_OFFER: OfferInput = {
 
 const DEMO_STEPS: Array<
   DemoStepConfig & {
-    kind: 'offer' | 'capacity';
-    scenarioId: string;
+    kind: 'offer' | 'capacity' | 'compare';
+    scenarioId?: string;
+    compareIds?: string[];
   }
 > = [
   {
     stepNumber: 1,
-    totalSteps: 5,
+    totalSteps: 6,
     kind: 'offer',
     scenarioId: 'P2',
+    compareIds: ['P2'],
     caption:
-      'P2 (Bunga kecil): cicilan Rp 520.000/bln terlihat ringan, bunga efektifnya 14,47%/thn.',
+      'P2 (Bunga kecil): cicilan Rp 520.000/bln, bunga efektif 14,47%/thn. Lihat kartu setara bunga flat, grafik rincian biaya, dan kurva sisa utang.',
   },
   {
     stepNumber: 2,
-    totalSteps: 5,
+    totalSteps: 6,
     kind: 'offer',
     scenarioId: 'P4',
+    compareIds: ['P2', 'P4'],
     caption:
-      'P4 (Cicilan besar): pokok Rp 10 juta selama 12 bulan, total bayar Rp 12 juta (efektif 41,30%/thn).',
+      'P4 (Cicilan besar): pokok Rp 10 juta selama 12 bulan, total bayar Rp 12 juta (efektif 41,30%/thn). Tawaran ini ditambahkan ke perbandingan.',
   },
   {
     stepNumber: 3,
-    totalSteps: 5,
-    kind: 'offer',
-    scenarioId: 'P6',
+    totalSteps: 6,
+    kind: 'compare',
+    compareIds: ['P2', 'P4'],
     caption:
-      'P6 (Pinjol harian): terima Rp 800 ribu, kembali Rp 1,2 juta di hari ke-14 (di atas 1.000%/thn).',
+      'Bandingkan Tawaran: P2 dan P4 tampil berdampingan. Karena nilai pokok berbeda, muncul peringatan dan baris biaya per Rp 100.000 pokok.',
   },
   {
     stepNumber: 4,
-    totalSteps: 5,
+    totalSteps: 6,
+    kind: 'offer',
+    scenarioId: 'P6',
+    compareIds: ['P2', 'P4'],
+    caption:
+      'P6 (Pinjol harian): terima Rp 800 ribu, kembali Rp 1,2 juta di hari ke-14 (di atas 1.000%/thn). Kartu setara flat tidak ditampilkan untuk mode harian.',
+  },
+  {
+    stepNumber: 5,
+    totalSteps: 6,
     kind: 'capacity',
     scenarioId: 'S1',
+    compareIds: ['P2', 'P4'],
     caption:
       'Kapasitas Kredit S1 (Aman): total semua cicilan 18,33% dari penghasilan, masih di bawah patokan 30%.',
   },
   {
-    stepNumber: 5,
-    totalSteps: 5,
+    stepNumber: 6,
+    totalSteps: 6,
     kind: 'capacity',
     scenarioId: 'S2',
+    compareIds: ['P2', 'P4'],
     caption:
       'Kapasitas Kredit S2 (Mepet): setelah tawaran baru rasio naik jadi 40,63%, melewati batas 40%.',
   },
@@ -97,6 +113,29 @@ const DEMO_STEPS: Array<
 
 function findOfferScenarioById(id: string): OfferScenario | undefined {
   return OFFER_SCENARIO_GROUPS.flatMap((g) => g.items).find((s) => s.id === id);
+}
+
+function buildDemoComparedOffers(ids: string[]): ComparedOffer[] {
+  return ids.flatMap((scenarioId, index) => {
+    const scenario = findOfferScenarioById(scenarioId);
+    if (!scenario) return [];
+    const baseInput: OfferInput = {
+      ...EMPTY_OFFER,
+      singlePayment: scenario.singlePayment,
+      tenorUnit: scenario.tenorUnit,
+    };
+    const check = validateOfferForm(scenario.rawFields, baseInput);
+    if (check.errors.length > 0) return [];
+    return [
+      {
+        id: `demo-${scenario.id}`,
+        label: `Tawaran ${index + 1}`,
+        input: check.parsedInput,
+        result: calculateOffer(check.parsedInput),
+        error: null,
+      },
+    ];
+  });
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -124,6 +163,7 @@ function isAdviceQuestion(text: string): boolean {
 export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resultSectionRef = useRef<HTMLDivElement | null>(null);
+  const compareSectionRef = useRef<HTMLDivElement | null>(null);
   const capacitySectionRef = useRef<HTMLDivElement | null>(null);
   const summaryAbortRef = useRef<AbortController | null>(null);
   const guideTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -144,6 +184,8 @@ export default function App() {
   }>({ totalPaid: null, baseAmount: null });
 
   const [result, setResult] = useState<CalculationResult | null>(null);
+  const [calculatedInput, setCalculatedInput] = useState<OfferInput | null>(null);
+  const [comparedOffers, setComparedOffers] = useState<ComparedOffer[]>([]);
   const [summary, setSummary] = useState<string | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
 
@@ -171,6 +213,7 @@ export default function App() {
     setNeedsConfirmation(false);
     setPreviewTotals({ totalPaid: null, baseAmount: null });
     setResult(null);
+    setCalculatedInput(null);
     setSummary(null);
     setSummaryLoading(false);
   };
@@ -183,6 +226,7 @@ export default function App() {
     const computed = calculateOffer(input);
     const fallbackSummary = buildDeterministicSummary(computed);
     setResult(computed);
+    setCalculatedInput(input);
     setErrors([]);
     setNeedsConfirmation(false);
     setSummaryLoading(true);
@@ -330,8 +374,19 @@ export default function App() {
       if (!target) return;
       setDemoStepIndex(index);
 
+      if (target.compareIds) {
+        setComparedOffers(buildDemoComparedOffers(target.compareIds));
+      }
+
+      if (target.kind === 'compare') {
+        window.setTimeout(() => {
+          compareSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+        return;
+      }
+
       if (target.kind === 'offer') {
-        const scenario = findOfferScenarioById(target.scenarioId);
+        const scenario = target.scenarioId ? findOfferScenarioById(target.scenarioId) : undefined;
         if (scenario) {
           handleSelectScenario(scenario, true);
         }
@@ -515,6 +570,29 @@ export default function App() {
   const handleAdviceCheckSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     runAdviceCheck(adviceQuery);
+  };
+
+  const handleAddToCompare = (computed: CalculationResult) => {
+    if (!calculatedInput || comparedOffers.length >= 3) return;
+    const nextOffer: ComparedOffer = {
+      id: `compare-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      label: `Tawaran ${comparedOffers.length + 1}`,
+      input: { ...calculatedInput },
+      result: computed,
+      error: null,
+    };
+    setComparedOffers((prev) => [...prev, nextOffer]);
+    window.setTimeout(() => {
+      compareSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const handleRemoveComparedOffer = (id: string) => {
+    setComparedOffers((prev) =>
+      prev
+        .filter((offer) => offer.id !== id)
+        .map((offer, index) => ({ ...offer, label: `Tawaran ${index + 1}` })),
+    );
   };
 
   const handleCheckCapacityFromOffer = (computed: CalculationResult) => {
@@ -816,6 +894,8 @@ export default function App() {
                   summary={summary}
                   summaryLoading={summaryLoading}
                   onCheckCapacity={handleCheckCapacityFromOffer}
+                  onAddToCompare={handleAddToCompare}
+                  canAddToCompare={comparedOffers.length < 3}
                 />
               ) : (
                 <div className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 text-sm text-slate-600 space-y-3 wrap-anywhere">
@@ -834,6 +914,15 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* Offer comparison (session memory only) */}
+        <div ref={compareSectionRef} className="min-w-0 scroll-mt-20">
+          <CompareSection
+            offers={comparedOffers}
+            onRemove={handleRemoveComparedOffer}
+            onClear={() => setComparedOffers([])}
+          />
+        </div>
 
         {/* Kapasitas Kredit Section (usable standalone or connected from an offer) */}
         <div ref={capacitySectionRef} className="min-w-0 scroll-mt-20">
@@ -858,6 +947,10 @@ export default function App() {
               <p className="mt-1 text-sm text-slate-600 leading-relaxed wrap-anywhere">
                 Alat ini tidak menilai apakah suatu tawaran murah atau mahal, dan tidak memberi
                 rekomendasi apakah Anda perlu mengambil atau menolak cicilan atau pinjaman.
+                Perbandingan hanya menampilkan angka. Alat ini tidak menyatakan tawaran mana yang
+                lebih baik. Perbandingan, grafik, dan proyeksi hanya menampilkan angka dari data
+                yang Anda masukkan. Padanan bunga flat adalah cara hitung alternatif untuk
+                membantu memahami angka, bukan penilaian tawaran.
               </p>
             </div>
           </div>

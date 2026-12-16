@@ -60,3 +60,11 @@ export interface ValidationIssue {
   field: keyof OfferInput | 'general';
   message: string;
 }
+
+export interface ComparedOffer {
+  id: string;
+  label: string;
+  input: OfferInput;
+  result: CalculationResult | null;
+  error: string | null;
+}

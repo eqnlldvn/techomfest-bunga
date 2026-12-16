@@ -19,6 +19,41 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const FAST_FLASH_MODEL = 'gemini-3.5-flash-lite';
 const SUMMARY_TIMEOUT_MS = 10_000;
+const EXTRACT_TIMEOUT_MS = 10_000;
+const EXTRACT_RATE_LIMIT_MAX = 10;
+const EXTRACT_RATE_LIMIT_WINDOW_MS = 60_000;
+
+const extractRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkExtractRateLimit(key: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  if (extractRateBuckets.size > 1000) {
+    for (const [bucketKey, bucket] of extractRateBuckets) {
+      if (bucket.resetAt <= now) {
+        extractRateBuckets.delete(bucketKey);
+      }
+    }
+  }
+
+  const bucket = extractRateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    extractRateBuckets.set(key, {
+      count: 1,
+      resetAt: now + EXTRACT_RATE_LIMIT_WINDOW_MS,
+    });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  if (bucket.count >= EXTRACT_RATE_LIMIT_MAX) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+    };
+  }
+
+  bucket.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
 
 const CAPACITY_SUMMARY_SYSTEM_INSTRUCTION = [
   'Anda adalah penulis ringkasan fakta numerik dalam bahasa Indonesia yang ringkas dan netral.',
@@ -131,10 +166,22 @@ const SUMMARY_SYSTEM_INSTRUCTION = [
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  // Satu proxy hop (ngrok/Cloud Run) agar rate limit memakai IP klien, bukan IP proxy.
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '8mb' }));
 
   app.post('/api/extract', async (req, res) => {
     try {
+      const rate = checkExtractRateLimit(req.ip || req.socket.remoteAddress || 'unknown');
+      if (!rate.allowed) {
+        res.setHeader('Retry-After', String(rate.retryAfterSec));
+        res.status(429).json({
+          error:
+            'Terlalu banyak permintaan unggah gambar. Coba lagi dalam beberapa detik atau isi data penawaran secara manual.',
+        });
+        return;
+      }
+
       const { imageBase64, mimeType } = (req.body ?? {}) as {
         imageBase64?: unknown;
         mimeType?: unknown;
@@ -180,83 +227,99 @@ async function startServer() {
         return;
       }
 
-      const response = await ai.models.generateContent({
-        model: FAST_FLASH_MODEL,
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType,
-                data: cleanedBase64,
+      let extractTimeoutId: ReturnType<typeof setTimeout> | undefined;
+      let response;
+      try {
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          extractTimeoutId = setTimeout(() => {
+            reject(new Error('Extract timed out'));
+          }, EXTRACT_TIMEOUT_MS);
+        });
+        response = await Promise.race([
+          ai.models.generateContent({
+            model: FAST_FLASH_MODEL,
+            contents: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType,
+                    data: cleanedBase64,
+                  },
+                },
+                {
+                  text: 'Ekstrak angka penawaran cicilan, paylater, atau pinjaman dari gambar ini sesuai skema JSON. Gunakan null jika tidak terlihat jelas.',
+                },
+              ],
+            },
+            config: {
+              systemInstruction: EXTRACT_SYSTEM_INSTRUCTION,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  itemPrice: {
+                    type: Type.NUMBER,
+                    nullable: true,
+                    description: 'Harga barang atau pokok pinjaman dalam IDR, atau null.',
+                  },
+                  cashReceived: {
+                    type: Type.NUMBER,
+                    nullable: true,
+                    description: 'Dana bersih yang diterima dalam IDR jika berbeda dari harga, atau null.',
+                  },
+                  tenor: {
+                    type: Type.INTEGER,
+                    nullable: true,
+                    description: 'Jumlah periode tenor (bilangan bulat), atau null.',
+                  },
+                  tenorUnit: {
+                    type: Type.STRING,
+                    enum: ['month', 'day'],
+                    nullable: true,
+                    description: "Satuan tenor: 'month' atau 'day', atau null.",
+                  },
+                  installment: {
+                    type: Type.NUMBER,
+                    nullable: true,
+                    description: 'Nominal cicilan per periode dalam IDR, atau null.',
+                  },
+                  upfrontFee: {
+                    type: Type.NUMBER,
+                    nullable: true,
+                    description: 'Biaya awal/admin/provisi yang dibebankan di muka dalam IDR, atau null.',
+                  },
+                  recurringFee: {
+                    type: Type.NUMBER,
+                    nullable: true,
+                    description: 'Biaya rutin per periode di luar cicilan pokok dalam IDR, atau null.',
+                  },
+                  singlePayment: {
+                    type: Type.BOOLEAN,
+                    nullable: true,
+                    description: 'true jika pelunasan satu kali sekaligus, false jika cicilan berkala, atau null.',
+                  },
+                  totalRepayment: {
+                    type: Type.NUMBER,
+                    nullable: true,
+                    description: 'Total yang dibayar kembali untuk penawaran bayar sekali, dalam IDR, atau null.',
+                  },
+                  lateFeeNote: {
+                    type: Type.STRING,
+                    nullable: true,
+                    description: 'Catatan denda keterlambatan jika tertulis pada gambar, atau null.',
+                  },
+                },
               },
             },
-            {
-              text: 'Ekstrak angka penawaran cicilan, paylater, atau pinjaman dari gambar ini sesuai skema JSON. Gunakan null jika tidak terlihat jelas.',
-            },
-          ],
-        },
-        config: {
-          systemInstruction: EXTRACT_SYSTEM_INSTRUCTION,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              itemPrice: {
-                type: Type.NUMBER,
-                nullable: true,
-                description: 'Harga barang atau pokok pinjaman dalam IDR, atau null.',
-              },
-              cashReceived: {
-                type: Type.NUMBER,
-                nullable: true,
-                description: 'Dana bersih yang diterima dalam IDR jika berbeda dari harga, atau null.',
-              },
-              tenor: {
-                type: Type.INTEGER,
-                nullable: true,
-                description: 'Jumlah periode tenor (bilangan bulat), atau null.',
-              },
-              tenorUnit: {
-                type: Type.STRING,
-                enum: ['month', 'day'],
-                nullable: true,
-                description: "Satuan tenor: 'month' atau 'day', atau null.",
-              },
-              installment: {
-                type: Type.NUMBER,
-                nullable: true,
-                description: 'Nominal cicilan per periode dalam IDR, atau null.',
-              },
-              upfrontFee: {
-                type: Type.NUMBER,
-                nullable: true,
-                description: 'Biaya awal/admin/provisi yang dibebankan di muka dalam IDR, atau null.',
-              },
-              recurringFee: {
-                type: Type.NUMBER,
-                nullable: true,
-                description: 'Biaya rutin per periode di luar cicilan pokok dalam IDR, atau null.',
-              },
-              singlePayment: {
-                type: Type.BOOLEAN,
-                nullable: true,
-                description: 'true jika pelunasan satu kali sekaligus, false jika cicilan berkala, atau null.',
-              },
-              totalRepayment: {
-                type: Type.NUMBER,
-                nullable: true,
-                description: 'Total yang dibayar kembali untuk penawaran bayar sekali, dalam IDR, atau null.',
-              },
-              lateFeeNote: {
-                type: Type.STRING,
-                nullable: true,
-                description: 'Catatan denda keterlambatan jika tertulis pada gambar, atau null.',
-              },
-            },
-          },
-        },
-      });
+          }),
+          timeoutPromise,
+        ]);
+      } finally {
+        if (extractTimeoutId !== undefined) {
+          clearTimeout(extractTimeoutId);
+        }
+      }
 
       const rawText = (response.text ?? '').trim();
       if (!rawText) {
@@ -271,7 +334,15 @@ async function startServer() {
       const extracted = sanitizeExtractedOffer(parsed);
       res.json({ extracted });
     } catch (err) {
-      console.error('Extract endpoint error:', err instanceof Error ? err.message : 'unknown');
+      const message = err instanceof Error ? err.message : 'unknown';
+      console.error('Extract endpoint error:', message);
+      if (message === 'Extract timed out') {
+        res.status(504).json({
+          error:
+            'Pembacaan gambar melebihi batas waktu. Anda dapat langsung mengisi angka penawaran secara manual.',
+        });
+        return;
+      }
       res.status(502).json({
         error:
           'Gagal membaca tangkapan layar saat ini. Anda dapat langsung mengisi angka penawaran secara manual.',

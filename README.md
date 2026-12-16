@@ -14,7 +14,7 @@ Alat hitung transparan untuk melihat biaya asli, bunga efektif tahunan, dan rasi
 ## Cara mencoba cepat untuk juri
 
 1. Buka aplikasi live pada tautan di atas: https://bunga-sebenarnya-344294241321.asia-east1.run.app.
-2. Tekan **Demo otomatis** di bilah atas (atau di dalam modal **Panduan**) untuk menjalankan tur presentasi terpandu 5 langkah (`P2`, `P4`, `P6`, `S1`, `S2`) dengan panel kontrol di kiri bawah (`Sebelumnya`, `Lanjut`, `Keluar demo` atau tombol panah keyboard).
+2. Tekan **Demo otomatis** di bilah atas (atau di dalam modal **Panduan**) untuk menjalankan tur presentasi terpandu 6 langkah (`P2`, `P4`, `Bandingkan`, `P6`, `S1`, `S2`) dengan panel kontrol di kiri bawah (`Sebelumnya`, `Lanjut`, `Keluar demo` atau tombol panah keyboard). Langkah `P2`/`P4` memperlihatkan kartu setara bunga flat, grafik rincian biaya, kurva sisa utang, dan tabel perbandingan tawaran.
 3. Atau pilih **Isi manual** lalu buka **Pilih skenario contoh** untuk mencoba skenario **Positif**, **Negatif**, maupun **Tepi**—setiap skenario langsung dihitung otomatis begitu dipilih tanpa perlu menekan **Hitung** lagi (kecuali skenario peringatan konfirmasi atau validasi).
 4. Buka bagian **Kapasitas Kredit** lalu gunakan **Isi data contoh** (misalnya **S2 · Mepet**) yang juga langsung menghitung rasio DSR, ringkasan netral, dan perbandingan terhadap patokan `30%`, `35%`, dan `40%`.
 

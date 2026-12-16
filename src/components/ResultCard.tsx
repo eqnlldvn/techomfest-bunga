@@ -1,5 +1,8 @@
 import React from 'react';
 import { AlertCircle, Info } from 'lucide-react';
+import { CostBreakdownChart } from './CostBreakdownChart.tsx';
+import { DebtCurveChart } from './DebtCurveChart.tsx';
+import { FlatEquivalentCard } from './FlatEquivalentCard.tsx';
 import { InfoPopover } from './InfoPopover.tsx';
 import { ScrollableTableContainer } from './ScrollableTableContainer.tsx';
 import {
@@ -14,6 +17,8 @@ interface ResultCardProps {
   summary: string | null;
   summaryLoading: boolean;
   onCheckCapacity?: (result: CalculationResult) => void;
+  onAddToCompare?: (result: CalculationResult) => void;
+  canAddToCompare?: boolean;
 }
 
 export function ResultCard({
@@ -21,6 +26,8 @@ export function ResultCard({
   summary,
   summaryLoading,
   onCheckCapacity,
+  onAddToCompare,
+  canAddToCompare = true,
 }: ResultCardProps) {
   const totalPaidStr = formatRupiah(result.totalPaid);
   const extraCostStr = formatRupiah(result.extraCost);
@@ -137,6 +144,9 @@ export function ResultCard({
               <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums wrap-anywhere">
                 {formatPercent(result.perPeriodRatePct)} per bulan × 12
               </p>
+              <p className="mt-1 text-xs text-slate-500 wrap-anywhere">
+                Dihitung dari sisa utang, bukan dari pokok awal.
+              </p>
             </div>
 
             <div className="min-w-0 p-4 rounded-xl border border-slate-200 bg-white">
@@ -240,6 +250,11 @@ export function ResultCard({
           <p className="mt-2 text-sm text-slate-700 leading-relaxed wrap-anywhere">{summary}</p>
         )}
       </div>
+
+      {/* Education: flat equivalent, cost breakdown, debt curve */}
+      <FlatEquivalentCard result={result} />
+      <CostBreakdownChart result={result} />
+      <DebtCurveChart result={result} />
 
       {/* Late Fee Note if present */}
       {result.lateFeeNote && (
@@ -351,15 +366,29 @@ export function ResultCard({
         </ul>
       </div>
 
-      {onCheckCapacity && (
-        <div className="pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => onCheckCapacity(result)}
-            className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-teal-700 bg-teal-50 hover:bg-teal-100 text-teal-900 text-sm font-semibold transition-colors cursor-pointer wrap-anywhere"
-          >
-            Cek kapasitas kredit dengan tawaran ini
-          </button>
+      {(onCheckCapacity || onAddToCompare) && (
+        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {onCheckCapacity && (
+            <button
+              type="button"
+              onClick={() => onCheckCapacity(result)}
+              className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-teal-700 bg-teal-50 hover:bg-teal-100 text-teal-900 text-sm font-semibold transition-colors cursor-pointer wrap-anywhere"
+            >
+              Cek kapasitas kredit dengan tawaran ini
+            </button>
+          )}
+          {onAddToCompare && (
+            <button
+              type="button"
+              disabled={!canAddToCompare}
+              onClick={() => onAddToCompare(result)}
+              className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed text-slate-800 text-sm font-semibold transition-colors cursor-pointer wrap-anywhere"
+            >
+              {canAddToCompare
+                ? 'Tambah ke perbandingan'
+                : 'Perbandingan penuh (maksimal 3)'}
+            </button>
+          )}
         </div>
       )}
     </section>

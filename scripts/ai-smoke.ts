@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import { setDefaultResultOrder } from 'node:dns';
+
+setDefaultResultOrder('ipv4first');
 import { createAiClient, resolveAiConfig } from '../server/aiClient.ts';
 
 const config = resolveAiConfig();

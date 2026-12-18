@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import { setDefaultResultOrder } from 'node:dns';
+
+setDefaultResultOrder('ipv4first');
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

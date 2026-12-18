@@ -228,11 +228,21 @@ function createOpenAiAdapter(config: AiConfig): AiClient {
       body.response_format = responseFormat;
     }
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (error) {
+      console.error(
+        `[ai] ${config.provider}/${config.apiStyle} fetch failed model=${config.model}:`,
+        error instanceof Error ? error.cause ?? error : error,
+      );
+      throw error;
+    }
     const text = await response.text();
     if (!response.ok) {
       console.error(

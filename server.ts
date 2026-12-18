@@ -258,6 +258,9 @@ async function startServer() {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'unknown';
       console.error('Extract endpoint error:', message);
+      if (err && typeof err === 'object' && 'cause' in err) {
+        console.error('Extract endpoint cause:', (err as { cause?: unknown }).cause);
+      }
       if (message === 'Extract timed out') {
         res.status(504).json({
           error:

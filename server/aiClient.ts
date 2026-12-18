@@ -78,7 +78,7 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig 
       model:
         env.OPENCODE_MODEL?.trim() ||
         env.GEMINI_MODEL?.trim() ||
-        'gemini-3.5-flash-lite',
+        'mimo-v2.6-flash',
       headers: {
         Authorization: `Bearer ${openCodeKey}`,
         'x-opencode-session':

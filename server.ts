@@ -25,7 +25,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const SUMMARY_TIMEOUT_MS = 10_000;
-const EXTRACT_TIMEOUT_MS = 30_000;
+const EXTRACT_TIMEOUT_MS = 60_000;
 const EXTRACT_RATE_LIMIT_MAX = 10;
 const EXTRACT_RATE_LIMIT_WINDOW_MS = 60_000;
 

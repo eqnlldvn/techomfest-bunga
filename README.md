@@ -160,7 +160,7 @@ Aplikasi ini di-deploy langsung dari **Google AI Studio** ke **Google Cloud Run*
    cp .env.example .env
    ```
    Pastikan `GEMINI_API_KEY` diisi dengan kunci API Anda sendiri (jangan pernah menyertakan berkas `.env` ke repositori).
-   Opsional: isi `OPENCODE_API_KEY` (`oc_sk_...`) untuk memakai endpoint OpenCode; jika kosong, aplikasi tetap berjalan dengan fallback template. `AI_API_STYLE` (`auto`/`gemini`/`openai`) memilih format API; mode `auto` mendeteksi dari base URL. Untuk OpenCode Go gunakan `OPENCODE_API_BASE_URL="https://opencode.ai/inference/go/openai/v1"` (atau `.../go/google`) dan `OPENCODE_MODEL="deepseek-v4.1-flash"`; `OPENCODE_SESSION_ID` opsional untuk sesi stabil.
+   Opsional: isi `OPENCODE_API_KEY` (`oc_sk_...`) untuk memakai endpoint OpenCode; jika kosong, aplikasi tetap berjalan dengan fallback template. `AI_API_STYLE` (`auto`/`gemini`/`openai`) memilih format API; mode `auto` mendeteksi dari base URL. Untuk OpenCode Go gunakan `OPENCODE_API_BASE_URL="https://opencode.ai/inference/go/openai/v1"` (atau `.../go/google`) dan `OPENCODE_MODEL="mimo-v2.6-flash"`; `OPENCODE_SESSION_ID` opsional untuk sesi stabil.
 3. (Opsional, untuk akun dan riwayat) jalankan PostgreSQL, salin `.env.example` ke `.env`, lalu jalankan migrasi:
    ```bash
    docker compose up -d

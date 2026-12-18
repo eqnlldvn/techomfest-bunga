@@ -41,6 +41,16 @@ npm ci
 echo "==> build frontend"
 npm run build
 
+echo "==> postgres via docker"
+docker compose up -d db
+
+for i in $(seq 1 30); do
+    if docker compose exec -T db pg_isready -U bunga -d bunga >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+
 if [ "$MIGRATE" -eq 1 ]; then
     echo "==> migrate"
     npm run migrate

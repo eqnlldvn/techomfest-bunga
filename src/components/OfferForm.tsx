@@ -194,7 +194,7 @@ export function OfferForm({
                 {OFFER_SCENARIO_GROUPS.map((grp) => (
                   <div key={grp.group} className="pt-1.5">
                     <div className="px-3.5 py-1 text-xs font-semibold text-slate-500 bg-slate-50/70">
-                      {grp.group}
+                      {grp.group === 'Edge' ? 'Tepi' : grp.group}
                     </div>
                     {grp.items.map((item) => (
                       <button

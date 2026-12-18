@@ -62,7 +62,7 @@ const DEMO_STEPS: Array<
 > = [
   {
     stepNumber: 1,
-    totalSteps: 6,
+    totalSteps: 7,
     kind: 'offer',
     scenarioId: 'P2',
     compareIds: ['P2'],
@@ -71,7 +71,7 @@ const DEMO_STEPS: Array<
   },
   {
     stepNumber: 2,
-    totalSteps: 6,
+    totalSteps: 7,
     kind: 'offer',
     scenarioId: 'P4',
     compareIds: ['P2', 'P4'],
@@ -80,7 +80,7 @@ const DEMO_STEPS: Array<
   },
   {
     stepNumber: 3,
-    totalSteps: 6,
+    totalSteps: 7,
     kind: 'compare',
     compareIds: ['P2', 'P4'],
     caption:
@@ -88,7 +88,7 @@ const DEMO_STEPS: Array<
   },
   {
     stepNumber: 4,
-    totalSteps: 6,
+    totalSteps: 7,
     kind: 'offer',
     scenarioId: 'P6',
     compareIds: ['P2', 'P4'],
@@ -97,7 +97,7 @@ const DEMO_STEPS: Array<
   },
   {
     stepNumber: 5,
-    totalSteps: 6,
+    totalSteps: 7,
     kind: 'capacity',
     scenarioId: 'S1',
     compareIds: ['P2', 'P4'],
@@ -106,12 +106,21 @@ const DEMO_STEPS: Array<
   },
   {
     stepNumber: 6,
-    totalSteps: 6,
+    totalSteps: 7,
     kind: 'capacity',
     scenarioId: 'S2',
     compareIds: ['P2', 'P4'],
     caption:
       'Kapasitas Kredit S2 (Mepet): setelah tawaran baru rasio naik jadi 40,63%, melewati batas 40%.',
+  },
+  {
+    stepNumber: 7,
+    totalSteps: 7,
+    kind: 'offer',
+    scenarioId: 'P2',
+    compareIds: ['P2', 'P4'],
+    caption:
+      'Opsional: setelah masuk, tekan Simpan hasil untuk menyimpan ke Riwayat (ubah label, hapus, bandingkan 2–3, unduh JSON, atau hapus akun). Menu Pilih skenario contoh juga punya kelompok Negatif dan Tepi.',
   },
 ];
 

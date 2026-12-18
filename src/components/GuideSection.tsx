@@ -16,8 +16,16 @@ const ITEMS = [
         </p>
         <p className="mt-2 text-slate-600">
           Kolom kosong ditandai jelas agar Anda bisa memeriksa biaya admin, biaya rutin, dan tenor
-          sebelum kalkulasi dijalankan. Jika ingin langsung mencoba, tekan <strong>Coba contoh</strong>{' '}
-          di bagian atas halaman.
+          sebelum kalkulasi dijalankan. Tombol <strong>Coba contoh</strong> di bagian atas halaman
+          hanya mengisi formulir dengan contoh <strong>P5</strong> (biaya admin di muka); Anda tetap
+          perlu menekan <strong>Hitung</strong>.
+        </p>
+        <p className="mt-2 text-slate-600">
+          Di bagian atas formulir manual, menu <strong>Pilih skenario contoh</strong> berisi 25
+          skenario dalam kelompok <strong>Positif</strong> (penawaran normal),{' '}
+          <strong>Negatif</strong> (input salah untuk melihat pesan validasi), dan{' '}
+          <strong>Tepi</strong> (kasus batas angka). Setiap skenario langsung mengisi kolom dan
+          menghitung otomatis, kecuali skenario yang meminta konfirmasi atau menampilkan validasi.
         </p>
       </>
     ),
@@ -45,9 +53,17 @@ const ITEMS = [
           serta ringkasan singkat dalam bahasa Indonesia sederhana.
         </li>
         <li>
+          <strong>Kartu setara bunga flat &amp; grafik</strong>: kartu setara flat adalah cara
+          hitung alternatif untuk memahami angka, bukan angka pembanding tawaran. Grafik rincian
+          biaya menunjukkan komposisi pokok, bunga, biaya awal, dan biaya rutin. Kurva sisa utang
+          menunjukkan penurunan utang dan bagian bunga dibanding pokok tiap cicilan. Kartu setara
+          flat dan kurva hanya tampil untuk cicilan bulanan, bukan mode harian atau bayar sekaligus.
+        </li>
+        <li>
           <strong>Bandingkan tawaran</strong>: setelah menekan Hitung, tekan{' '}
           <strong>Tambah ke perbandingan</strong>. Ulangi untuk tawaran lain (maksimal 3). Tabel
-          hanya menampilkan angka dan tidak menyatakan tawaran mana yang lebih baik.
+          hanya menampilkan angka dan tidak menyatakan tawaran mana yang lebih baik. Jika nilai
+          pokok atau satuan tenor berbeda, akan muncul peringatan.
         </li>
       </ul>
     ),
@@ -66,6 +82,15 @@ const ITEMS = [
           (motor, KPR, kartu kredit, paylater, pinjol, dan lain-lain).
         </li>
         <li>
+          Isi kolom <strong>Tawaran yang sedang dipertimbangkan</strong>, atau tekan tombol{' '}
+          <strong>Cek kapasitas kredit dengan tawaran ini</strong> pada hasil kalkulator untuk
+          mengisinya otomatis.
+        </li>
+        <li>
+          Menu <strong>Isi data contoh</strong> menyediakan 6 simulasi siap pakai (
+          <strong>S1–S6</strong>) dari kondisi longgar sampai cicilan melebihi penghasilan.
+        </li>
+        <li>
           Angka persen menunjukkan berapa bagian penghasilan yang terpakai untuk membayar cicilan.
           Garis <strong>30%</strong>, <strong>35%</strong>, dan <strong>40%</strong> adalah patokan
           umum sebagai pembanding, bukan keputusan kredit.
@@ -73,6 +98,34 @@ const ITEMS = [
         <li>
           <em>Sisa ruang</em> berarti masih ada selisih Rupiah di bawah garis patokan;{' '}
           <em>kelebihan</em> berarti total cicilan sudah melewati garis patokan.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'akun-riwayat',
+    title: 'Akun dan riwayat (opsional)',
+    body: (
+      <ul className="list-disc pl-5 space-y-1.5">
+        <li>
+          Tanpa masuk, semua perhitungan tetap berjalan di memori dan tidak disimpan.
+        </li>
+        <li>
+          Tombol <strong>Masuk</strong> membuka pendaftaran atau masuk dengan email dan kata sandi.
+          Jika fitur akun tidak tersedia di server, tombol masuk disembunyikan.
+        </li>
+        <li>
+          Setelah masuk, tombol <strong>Simpan hasil</strong> muncul pada hasil hitung. Tawaran
+          tersimpan ke <strong>Riwayat</strong> dan dapat diubah label, dihapus, atau dipilih 2–3
+          tawaran untuk dibandingkan.
+        </li>
+        <li>
+          Di halaman <strong>Riwayat</strong> tersedia tombol <strong>Unduh data (JSON)</strong> dan{' '}
+          <strong>Hapus semua data saya</strong> untuk menghapus akun, riwayat, dan sesi.
+        </li>
+        <li>
+          Email dan tawaran tersimpan hanya jika Anda mendaftar dan menekan Simpan hasil. Gambar
+          tangkapan layar tetap tidak disimpan.
         </li>
       </ul>
     ),

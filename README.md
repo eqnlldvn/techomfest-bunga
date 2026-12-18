@@ -14,7 +14,7 @@ Alat hitung transparan untuk melihat biaya asli, bunga efektif tahunan, dan rasi
 ## Cara mencoba cepat untuk juri
 
 1. Buka aplikasi live pada tautan di atas: https://bunga-sebenarnya-344294241321.asia-east1.run.app.
-2. Tekan **Demo otomatis** di bilah atas (atau di dalam modal **Panduan**) untuk menjalankan tur presentasi terpandu 6 langkah (`P2`, `P4`, `Bandingkan`, `P6`, `S1`, `S2`) dengan panel kontrol di kiri bawah (`Sebelumnya`, `Lanjut`, `Keluar demo` atau tombol panah keyboard). Langkah `P2`/`P4` memperlihatkan kartu setara bunga flat, grafik rincian biaya, kurva sisa utang, dan tabel perbandingan tawaran.
+2. Tekan **Demo otomatis** di bilah atas untuk menjalankan tur presentasi terpandu 7 langkah (`P2`, `P4`, `Bandingkan`, `P6`, `S1`, `S2`, dan langkah penutup akun/riwayat) dengan panel kontrol di kiri bawah (`Sebelumnya`, `Lanjut`, `Keluar demo` atau tombol panah keyboard). Langkah `P2`/`P4` memperlihatkan kartu setara bunga flat, grafik rincian biaya, kurva sisa utang, dan tabel perbandingan tawaran; langkah terakhir menunjuk fitur **Simpan hasil**, **Riwayat**, serta skenario **Negatif** dan **Tepi**.
 3. Atau pilih **Isi manual** lalu buka **Pilih skenario contoh** untuk mencoba skenario **Positif**, **Negatif**, maupun **Tepi**—setiap skenario langsung dihitung otomatis begitu dipilih tanpa perlu menekan **Hitung** lagi (kecuali skenario peringatan konfirmasi atau validasi).
 4. Buka bagian **Kapasitas Kredit** lalu gunakan **Isi data contoh** (misalnya **S2 · Mepet**) yang juga langsung menghitung rasio DSR, ringkasan netral, dan perbandingan terhadap patokan `30%`, `35%`, dan `40%`.
 
@@ -62,7 +62,8 @@ Setiap hari masyarakat Indonesia menerima tawaran paylater, cicilan barang, maup
 8. **Teks bantuan**
    - Setiap kolom input dan label hasil dilengkapi teks bantuan berbahasa sehari-hari yang mudah dipahami serta tombol info **`?`** yang membuka penjelasan singkat beserta contoh angka.
 9. **Panduan penggunaan**
-   - Tombol mengambang **Panduan** di sudut kanan bawah membuka modal panduan yang dapat diakses lewat keyboard dan berisi 8 bagian lengkap: *mulai cepat*, *unggah gambar*, *isi manual*, *baca hasil*, *kapasitas kredit*, *batas alat*, *privasi*, dan *istilah sederhana*, lengkap dengan tombol pintasan untuk mencoba contoh (`P2` dan `S2`).
+   - Bagian **Panduan** inline di halaman (ditautkan dari navigasi atas dan footer) berisi bagian lipat: *cara pakai*, *cara membaca hasil*, *kapasitas kredit*, *akun dan riwayat*, *batas alat dan privasi*, serta *istilah sederhana*.
+   - Panduan menjelaskan `Coba contoh` (mengisi `P5`, lalu tekan **Hitung**), 25 skenario `Positif`/`Negatif`/`Tepi` yang otomatis dihitung, `Isi data contoh` `S1`–`S6`, tombol cek kapasitas dari hasil, serta alur akun opsional (masuk, simpan hasil, riwayat, unduh JSON, hapus akun).
 10. **Akun opsional dan riwayat tawaran**
     - Daftar/masuk memakai email dan kata sandi (hash `scrypt`), sesi cookie `HttpOnly` selama 30 hari.
     - Tombol **Simpan hasil** hanya tampil setelah masuk. Riwayat mendukung ubah label, hapus, dan pilih 2–3 tawaran untuk dibandingkan.

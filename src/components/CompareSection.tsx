@@ -7,9 +7,10 @@ interface CompareSectionProps {
   offers: ComparedOffer[];
   onRemove: (id: string) => void;
   onClear: () => void;
+  embedded?: boolean;
 }
 
-export function CompareSection({ offers, onRemove, onClear }: CompareSectionProps) {
+export function CompareSection({ offers, onRemove, onClear, embedded = false }: CompareSectionProps) {
   if (offers.length === 0) return null;
 
   const results = offers
@@ -28,24 +29,28 @@ export function CompareSection({ offers, onRemove, onClear }: CompareSectionProp
     <section
       id="bandingkan"
       aria-labelledby="compare-heading"
-      className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4"
+      className={
+        embedded
+          ? 'min-w-0 space-y-4'
+          : 'min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4'
+      }
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="compare-heading" className="text-xl font-bold text-slate-900 wrap-anywhere">
-            Bandingkan Tawaran
+            Bandingkan tawaran
           </h2>
           <p className="mt-1 text-sm text-slate-600 leading-relaxed wrap-anywhere">
-            Tabel ini hanya menampilkan angka dari tawaran yang Anda masukkan. Tidak ada penilaian
-            tawaran mana yang lebih baik.
+            Hanya muncul setelah ada tawaran ditambahkan. Maksimal 3. Tabel hanya menampilkan angka
+            dari tawaran yang Anda masukkan.
           </p>
         </div>
         <button
           type="button"
           onClick={onClear}
-          className="min-h-[44px] px-3.5 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] px-3.5 py-2 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Kosongkan perbandingan
+          Kosongkan
         </button>
       </div>
 

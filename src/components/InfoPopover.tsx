@@ -5,9 +5,10 @@ interface InfoPopoverProps {
   label: string;
   description: string;
   example?: string;
+  tone?: 'light' | 'dark';
 }
 
-export function InfoPopover({ label, description, example }: InfoPopoverProps) {
+export function InfoPopover({ label, description, example, tone = 'light' }: InfoPopoverProps) {
   const [open, setOpen] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
   const [horizontalShift, setHorizontalShift] = useState(0);
@@ -80,14 +81,22 @@ export function InfoPopover({ label, description, example }: InfoPopoverProps) {
         aria-label={`Info ${label}`}
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
-        className="min-h-[44px] min-w-[44px] -my-2.5 -mr-2 inline-flex items-center justify-center rounded-full text-slate-500 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 cursor-pointer transition-colors"
+        className={`min-h-[44px] min-w-[44px] -my-2.5 -mr-2 inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 cursor-pointer transition-colors ${
+          tone === 'dark'
+            ? 'text-teal-100 hover:text-white focus-visible:ring-white'
+            : 'text-slate-500 hover:text-teal-800 focus-visible:ring-teal-700'
+        }`}
       >
         <span
           aria-hidden="true"
           className={`w-5 h-5 rounded-full border inline-flex items-center justify-center transition-colors ${
-            open
-              ? 'border-teal-700 bg-teal-50 text-teal-800'
-              : 'border-slate-300 bg-white text-slate-600'
+            tone === 'dark'
+              ? open
+                ? 'border-white bg-white text-teal-800'
+                : 'border-teal-100/60 bg-teal-800/50 text-white'
+              : open
+                ? 'border-teal-700 bg-teal-50 text-teal-800'
+                : 'border-slate-300 bg-white text-slate-600'
           }`}
         >
           <HelpCircle className="w-3.5 h-3.5" />

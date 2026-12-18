@@ -1,4 +1,4 @@
-# Bunga Sebenarnya
+# NERACA
 
 Alat hitung transparan untuk melihat biaya asli, bunga efektif tahunan, dan rasio kapasitas cicilan dari tawaran kredit, paylater, maupun pinjaman online—berbasis fakta angka tanpa saran keuangan.
 
@@ -63,7 +63,12 @@ Setiap hari masyarakat Indonesia menerima tawaran paylater, cicilan barang, maup
    - Setiap kolom input dan label hasil dilengkapi teks bantuan berbahasa sehari-hari yang mudah dipahami serta tombol info **`?`** yang membuka penjelasan singkat beserta contoh angka.
 9. **Panduan penggunaan**
    - Tombol mengambang **Panduan** di sudut kanan bawah membuka modal panduan yang dapat diakses lewat keyboard dan berisi 8 bagian lengkap: *mulai cepat*, *unggah gambar*, *isi manual*, *baca hasil*, *kapasitas kredit*, *batas alat*, *privasi*, dan *istilah sederhana*, lengkap dengan tombol pintasan untuk mencoba contoh (`P2` dan `S2`).
-10. **Ketahanan tata letak responsif**
+10. **Akun opsional dan riwayat tawaran**
+    - Daftar/masuk memakai email dan kata sandi (hash `scrypt`), sesi cookie `HttpOnly` selama 30 hari.
+    - Tombol **Simpan hasil** hanya tampil setelah masuk. Riwayat mendukung ubah label, hapus, dan pilih 2–3 tawaran untuk dibandingkan.
+    - Tersedia tombol **Unduh data (JSON)** dan **Hapus semua data saya**.
+    - Tanpa login (atau tanpa `DATABASE_URL`), perhitungan tetap berjalan di memori dan tombol masuk disembunyikan.
+11. **Ketahanan tata letak responsif**
     - Tata letak dirancang agar angka panjang hingga `Rp 1 triliun` (`Rp 1.000.000.000.000`) maupun persentase besar tidak meluap atau terpotong pada kartu maupun tabel di lebar layar `320px` hingga `1280px` (`tabular-nums`, penyesuaian ukuran huruf otomatis, pembungkusan kata, grid 2 kolom menjadi 1 kolom di bawah `640px`, serta tabel dengan kolom pertama menempel dan gulir horizontal pada layar sempit).
 
 ### Validasi
@@ -89,9 +94,10 @@ Setiap hari masyarakat Indonesia menerima tawaran paylater, cicilan barang, maup
 | :--- | :--- |
 | Frontend | React + Vite + Tailwind CSS (desain *mobile-first* berbahasa Indonesia) |
 | Backend | Node.js + Express (`server.ts`) pada port `3000` |
-| Endpoint API | `POST /api/extract`, `POST /api/summary`, `POST /api/capacity-summary` |
+| Endpoint API | `POST /api/extract`, `POST /api/summary`, `POST /api/capacity-summary`; akun opsional: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET/DELETE /api/me`, `GET /api/me/export`, `GET/POST/PATCH/DELETE /api/offers` |
+| Database (opsional) | PostgreSQL 16 (`docker-compose.yml`). Tanpa `DATABASE_URL`, endpoint akun membalas 503 dan tombol masuk disembunyikan. |
 | Keamanan Kunci API | `GEMINI_API_KEY` hanya dibaca di sisi server (`process.env`), tidak pernah dikirim ke browser |
-| Privasi Data & Gambar | Gambar tangkapan layar, penghasilan, dan daftar kredit hanya diproses di memori; tidak pernah disimpan ke disk, basis data, `localStorage`, atau dicatat di log |
+| Privasi Data & Gambar | Tanpa login, gambar tangkapan layar, penghasilan, dan daftar kredit hanya diproses di memori. Jika Anda mendaftar dan menekan **Simpan hasil**, email dan tawaran yang disimpan tersimpan di database; gambar tangkapan layar tetap tidak disimpan. Anda dapat mengunduh atau menghapus seluruh data akun kapan saja. |
 | Batas Data ke Model Ringkasan | Untuk ringkasan kapasitas kredit, server hanya meneruskan persentase rasio akhir dan label kategori—nominal Rupiah, penghasilan, dan nama kredit tidak pernah dikirim ke model |
 | Pertahanan *Prompt Injection* | Gambar diperlakukan sebagai data tidak tepercaya; instruksi sistem melarang model mengikuti perintah apa pun di dalam gambar |
 | Netralitas | Hanya fakta angka tanpa saran keuangan; selalu menampilkan keterangan **"Patokan umum, bukan keputusan kredit."** |
@@ -153,14 +159,21 @@ Aplikasi ini di-deploy langsung dari **Google AI Studio** ke **Google Cloud Run*
    cp .env.example .env
    ```
    Pastikan `GEMINI_API_KEY` diisi dengan kunci API Anda sendiri (jangan pernah menyertakan berkas `.env` ke repositori).
-3. Jalankan server pengembangan:
+3. (Opsional, untuk akun dan riwayat) jalankan PostgreSQL, salin `.env.example` ke `.env`, lalu jalankan migrasi:
+   ```bash
+   docker compose up -d
+   npm run migrate
+   ```
+4. Jalankan server pengembangan:
    ```bash
    npm run dev
    ```
-4. Buka browser dan akses:
+5. Buka browser dan akses:
    ```text
    http://localhost:3000
    ```
+
+Catatan retensi: akun dengan `last_active_at` lebih dari 12 bulan dapat dibersihkan dengan `npm run cleanup:accounts` (menghapus user beserta sesi dan riwayat terkait lewat cascade). Pembersihan sesi kedaluwarsa berjalan otomatis tiap jam selama server hidup.
 
 ---
 

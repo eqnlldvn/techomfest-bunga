@@ -3,18 +3,22 @@ import {
   AlertCircle,
   Camera,
   FileEdit,
-  HelpCircle,
   Loader2,
   Play,
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
+import { AuthButton, AuthModal } from './components/AuthButton.tsx';
 import { CompareSection } from './components/CompareSection.tsx';
 import { CreditCapacitySection } from './components/CreditCapacitySection.tsx';
 import { DemoStepperBar, type DemoStepConfig } from './components/DemoStepperBar.tsx';
+import { GuideSection } from './components/GuideSection.tsx';
+import { HistoryPage } from './components/HistoryPage.tsx';
 import { OfferForm } from './components/OfferForm.tsx';
 import { ResultCard } from './components/ResultCard.tsx';
-import { UsageGuideModal } from './components/UsageGuideModal.tsx';
+import mascotUrl from './assets/mascot.png';
+import { ApiError, type AuthUser } from './lib/api.ts';
+import { createOffer, loadAuthStatus, logoutAccount } from './lib/offerRepository.ts';
 import {
   calculateOffer,
   EMPTY_RAW_FIELDS,
@@ -166,9 +170,7 @@ export default function App() {
   const compareSectionRef = useRef<HTMLDivElement | null>(null);
   const capacitySectionRef = useRef<HTMLDivElement | null>(null);
   const summaryAbortRef = useRef<AbortController | null>(null);
-  const guideTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const [step, setStep] = useState<'home' | 'form'>('home');
   const [sourceLabel, setSourceLabel] = useState<'sample' | 'screenshot' | 'manual'>('manual');
   const [offerInput, setOfferInput] = useState<OfferInput>(EMPTY_OFFER);
   const [rawFields, setRawFields] = useState<OfferRawFields>(EMPTY_RAW_FIELDS);
@@ -203,8 +205,35 @@ export default function App() {
   const [adviceQuery, setAdviceQuery] = useState('');
   const [checkedAdviceQuestion, setCheckedAdviceQuestion] = useState<string | null>(null);
   const [adviceEmptyHint, setAdviceEmptyHint] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
   const [demoStepIndex, setDemoStepIndex] = useState<number | null>(null);
+
+  const [authState, setAuthState] = useState<
+    'checking' | 'disabled' | 'anonymous' | 'authenticated'
+  >('checking');
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [savingResult, setSavingResult] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAuthStatus()
+      .then((status) => {
+        if (cancelled) return;
+        setAuthState(status.state);
+        setUser(status.user);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAuthState('disabled');
+        setUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const clearCalculationState = () => {
     summaryAbortRef.current?.abort();
@@ -216,6 +245,7 @@ export default function App() {
     setCalculatedInput(null);
     setSummary(null);
     setSummaryLoading(false);
+    setSaveMessage(null);
   };
 
   const runCalculation = useCallback(async (input: OfferInput, shouldScroll = true) => {
@@ -231,6 +261,7 @@ export default function App() {
     setNeedsConfirmation(false);
     setSummaryLoading(true);
     setSummary(null);
+    setSaveMessage(null);
 
     if (shouldScroll) {
       window.setTimeout(() => {
@@ -315,7 +346,9 @@ export default function App() {
     setRawFields(EMPTY_RAW_FIELDS);
     setSelectedScenario(null);
     setSourceLabel('manual');
-    setStep('form');
+    window.setTimeout(() => {
+      document.getElementById('kalkulator')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
 
   const handleUseSample = () => {
@@ -325,7 +358,9 @@ export default function App() {
     setRawFields(offerInputToRawFields(SAMPLE_OFFER));
     setSelectedScenario(null);
     setSourceLabel('sample');
-    setStep('form');
+    window.setTimeout(() => {
+      document.getElementById('kalkulator')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
 
   const handleReset = () => {
@@ -334,7 +369,6 @@ export default function App() {
     setOfferInput(EMPTY_OFFER);
     setRawFields(EMPTY_RAW_FIELDS);
     setSelectedScenario(null);
-    setStep('home');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -362,7 +396,6 @@ export default function App() {
       setRawFields(nextRaw);
       setSelectedScenario(scenario);
       setSourceLabel('manual');
-      setStep('form');
       submitOfferFields(nextRaw, nextOffer, shouldScroll);
     },
     [submitOfferFields],
@@ -402,7 +435,6 @@ export default function App() {
   );
 
   const handleStartDemo = () => {
-    setGuideOpen(false);
     applyDemoStep(0);
   };
 
@@ -412,7 +444,7 @@ export default function App() {
 
   // Keyboard navigation during guided demo (ArrowRight, ArrowLeft, Escape)
   useEffect(() => {
-    if (demoStepIndex === null || guideOpen) return;
+    if (demoStepIndex === null) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const active = document.activeElement;
@@ -444,27 +476,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [demoStepIndex, guideOpen, applyDemoStep, handleExitDemo]);
-
-  const handleTryOfferP2FromGuide = () => {
-    const p2 = findOfferScenarioById('P2');
-    setGuideOpen(false);
-    if (p2) {
-      handleSelectScenario(p2, true);
-    }
-  };
-
-  const handleTryCapacityS2FromGuide = () => {
-    setGuideOpen(false);
-    setLoadCapacityScenario((prev) => ({
-      scenarioId: 'S2',
-      scrollToResult: false,
-      nonce: (prev?.nonce ?? 0) + 1,
-    }));
-    window.setTimeout(() => {
-      capacitySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  };
+  }, [demoStepIndex, applyDemoStep, handleExitDemo]);
 
   const handleFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -519,7 +531,6 @@ export default function App() {
       setRawFields(offerInputToRawFields(payload.extracted));
       setSelectedScenario(null);
       setSourceLabel('screenshot');
-      setStep('form');
     } catch {
       setExtractError(
         'Koneksi ke layanan pembacaan gambar gagal. Silakan isi data penawaran secara manual.',
@@ -587,6 +598,45 @@ export default function App() {
     }, 60);
   };
 
+  const handleSaveResult = async () => {
+    if (!calculatedInput || !result || !user) return;
+    setSavingResult(true);
+    setSaveMessage(null);
+    const unitLabel = calculatedInput.tenorUnit === 'day' ? 'hari' : 'bulan';
+    const label = `Tawaran ${calculatedInput.tenor ?? 1} ${unitLabel}`;
+    try {
+      await createOffer(label, calculatedInput);
+      setSaveMessage('Hasil disimpan ke riwayat.');
+    } catch (err) {
+      setSaveMessage(err instanceof ApiError ? err.message : 'Gagal menyimpan hasil.');
+    } finally {
+      setSavingResult(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logoutAccount();
+      setUser(null);
+      setAuthState('anonymous');
+      setHistoryOpen(false);
+      setSaveMessage(null);
+    } catch {
+      // Keep current session if logout request fails.
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  const handleHistoryCompare = (offers: ComparedOffer[]) => {
+    setComparedOffers(offers);
+    setHistoryOpen(false);
+    window.setTimeout(() => {
+      compareSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
   const handleRemoveComparedOffer = (id: string) => {
     setComparedOffers((prev) =>
       prev
@@ -610,63 +660,60 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Compact Top Bar (3 zones) */}
-      <header className="sticky top-0 z-30 min-h-14 bg-white/90 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-6xl mx-auto min-h-14 px-3 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 sm:gap-6">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b-2 border-[#F4C354]">
+        <div className="w-full min-h-16 px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <a
             href="#kalkulator"
             onClick={(e) => {
               e.preventDefault();
               handleReset();
             }}
-            className="text-sm min-[375px]:text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="min-w-0 shrink-0"
           >
-            Bunga Sebenarnya
+            <span className="block text-base sm:text-xl font-bold tracking-tight text-slate-900 leading-none">
+              NERACA
+            </span>
+            <span className="block mt-1 text-[9px] sm:text-[10px] font-medium text-slate-600 leading-none">
+              Nilai Efektif Rasio Angsuran Cicilan Aktual.
+            </span>
           </a>
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            className="hidden md:flex flex-1 items-center justify-center gap-1 lg:gap-2 text-sm font-medium text-slate-700"
           >
-            <a
-              href="#kalkulator"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
+            <a href="#kalkulator" className="px-2.5 py-2 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
               Kalkulator
             </a>
-            <a
-              href="#kapasitas-kredit"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
+            <a href="#kapasitas-kredit" className="px-2.5 py-2 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
               Kapasitas Kredit
             </a>
-            <a
-              href="#cara-kerja"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              Cara Kerja
-            </a>
-            <a
-              href="#batas-alat"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              Batas Alat
+            <a href="#panduan" className="px-2.5 py-2 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+              Panduan
             </a>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+            <AuthButton
+              authState={authState}
+              user={user}
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onOpenHistory={() => setHistoryOpen(true)}
+              onLogout={() => void handleLogout()}
+              loggingOut={loggingOut}
+            />
             <button
               type="button"
               onClick={handleStartDemo}
-              className="min-h-[44px] px-2.5 sm:px-3.5 py-2 text-[11px] min-[375px]:text-xs sm:text-sm font-semibold text-teal-900 border border-teal-700 bg-teal-50 hover:bg-teal-100 rounded-xl inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-semibold text-slate-800 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Demo otomatis</span>
+              <span className="hidden sm:inline">Demo otomatis</span>
             </button>
             <button
               type="button"
               onClick={handleUseSample}
-              className="min-h-[44px] px-2.5 sm:px-4 py-2 text-[11px] min-[375px]:text-xs sm:text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-[#10100F] bg-[#F4C354] hover:bg-[#E8B43C] border border-[#10100F] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Coba contoh
             </button>
@@ -676,372 +723,367 @@ export default function App() {
 
       <main
         id="kalkulator"
-        className={`flex-1 max-w-6xl w-full min-w-0 mx-auto px-4 sm:px-6 pt-6 sm:pt-10 space-y-8 ${
-          activeDemoStep ? 'pb-44 sm:pb-32' : 'pb-24'
+        className={`flex-1 w-full min-w-0 px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 ${
+          activeDemoStep ? 'pb-44 sm:pb-32' : 'pb-16'
         }`}
       >
-        {/* Privacy & Disclaimer Notice */}
-        <div className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-teal-800 shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="text-sm sm:text-base font-medium text-slate-800 leading-relaxed wrap-anywhere min-w-0">
-            Alat hitung, bukan saran keuangan. Potong nama dan nomor sebelum mengunggah.
-          </p>
-        </div>
-
-        {step === 'home' ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left / Main Choice Card */}
-            <section className="lg:col-span-7 min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-8 shadow-xs space-y-6">
-              <div className="space-y-2 min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 wrap-anywhere">
+        <div className="w-full min-w-0 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          <section aria-labelledby="welcome-heading" className="px-4 sm:px-8 py-8 sm:py-10">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-6 lg:gap-10 items-center">
+              <div className="min-w-0 space-y-4">
+                <h1
+                  id="welcome-heading"
+                  className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 wrap-anywhere"
+                >
                   Lihat biaya dan bunga asli dari penawaran cicilan atau pinjaman
                 </h1>
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl wrap-anywhere">
-                  Unggah tangkapan layar penawaran cicilan, paylater, atau pinjaman online, atau
-                  masukkan angkanya langsung untuk melihat total yang dibayar dan bunga efektif
-                  tahunannya.
+                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl wrap-anywhere">
+                  Unggah tangkapan layar atau isi angkanya sendiri. Kami tunjukkan total yang dibayar dan bunga tahunannya.
                 </p>
-              </div>
 
-              {/* Hidden File Input */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                onChange={handleFileSelected}
-                className="sr-only"
-                id="screenshot-upload"
-              />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  onChange={handleFileSelected}
+                  className="sr-only"
+                  id="screenshot-upload"
+                />
 
-              {/* Two Primary Choices */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  disabled={extracting}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="min-w-0 min-h-[124px] p-5 rounded-2xl border border-teal-700 bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white text-left flex flex-col justify-between gap-3 transition-all cursor-pointer disabled:opacity-70"
-                >
-                  <div className="flex items-center justify-between gap-2 w-full min-w-0">
-                    {extracting ? (
-                      <Loader2 className="w-6 h-6 animate-spin shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Camera className="w-6 h-6 shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="text-xs font-medium text-teal-100 text-right wrap-anywhere">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+                  <button
+                    type="button"
+                    disabled={extracting}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-w-0 min-h-[76px] p-4 rounded-xl border border-[#10100F] bg-[#F4C354] hover:bg-[#E8B43C] active:scale-[0.99] text-[#10100F] text-left flex flex-col justify-center gap-1 transition-all cursor-pointer disabled:opacity-70"
+                  >
+                    <span className="flex items-center gap-2 text-sm font-bold wrap-anywhere">
+                      {extracting ? (
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      {extracting ? 'Membaca gambar...' : 'Unggah tangkapan layar'}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#10100F]/75">
                       JPG, PNG, WebP · maks 5 MB
                     </span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-base font-bold wrap-anywhere">
-                      {extracting ? 'Membaca gambar...' : 'Unggah tangkapan layar'}
-                    </p>
-                    <p className="mt-1 text-xs text-teal-100 leading-relaxed wrap-anywhere">
-                      Angka diekstrak ke formulir konfirmasi dan gambar tidak disimpan.
-                    </p>
-                  </div>
-                </button>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={extracting}
-                  onClick={handleOpenManual}
-                  className="min-w-0 min-h-[124px] p-5 rounded-2xl border border-slate-300 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-900 text-left flex flex-col justify-between gap-3 transition-all cursor-pointer disabled:opacity-60"
-                >
-                  <div className="flex items-center justify-between gap-2 w-full min-w-0">
-                    <FileEdit className="w-6 h-6 text-slate-700 shrink-0" aria-hidden="true" />
-                    <span className="text-xs font-medium text-slate-500">Tanpa gambar</span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-base font-bold wrap-anywhere">Isi manual</p>
-                    <p className="mt-1 text-xs text-slate-600 leading-relaxed wrap-anywhere">
-                      Ketik harga barang, tenor, cicilan, dan biaya tambahan sendiri.
-                    </p>
-                  </div>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    disabled={extracting}
+                    onClick={handleOpenManual}
+                    className="min-w-0 min-h-[76px] p-4 rounded-xl border border-[#10100F] bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-900 text-left flex flex-col justify-center gap-1 transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    <span className="flex items-center gap-2 text-sm font-bold wrap-anywhere">
+                      <FileEdit className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      Isi manual
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-500">Ketik angka sendiri</span>
+                  </button>
+                </div>
 
-              {/* Sample button */}
-              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs sm:text-sm text-slate-600 wrap-anywhere">
-                  Ingin langsung menguji cara kerjanya?
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Belum punya data?{' '}
+                  <button
+                    type="button"
+                    onClick={handleUseSample}
+                    className="font-semibold text-slate-900 underline underline-offset-4 hover:text-slate-700 cursor-pointer"
+                  >
+                    Coba contoh
+                  </button>
+                  .
                 </p>
+                <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed max-w-xl wrap-anywhere">
+                  Catatan: gambar tidak disimpan. Ini alat hitung, bukan alat penilai kredit.
+                  <br />
+                  Klik pilihan atau Coba contoh → halaman bergulir otomatis ke form Kalkulator.
+                </p>
+
+                {extractError && (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-950 space-y-3 wrap-anywhere max-w-xl"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="text-sm leading-relaxed min-w-0">
+                        <p className="font-semibold">Tidak dapat memproses gambar</p>
+                        <p className="mt-1">{extractError}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenManual}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition-colors cursor-pointer"
+                    >
+                      Lanjut isi manual
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex justify-center lg:justify-end">
+                <img
+                  src={mascotUrl}
+                  alt="Maskot NERACA, katak berkalkulator"
+                  className="w-48 sm:w-64 lg:w-full lg:max-w-sm select-none"
+                />
+              </div>
+            </div>
+          </section>
+
+          <section
+            aria-label="Kalkulator penawaran"
+            className="border-t border-dashed border-slate-300 px-4 sm:px-8 py-6 sm:py-8 space-y-5"
+          >
+            <div className="min-w-0 space-y-1.5">
+              <span className="inline-block bg-[#10100F] text-white text-[10px] font-bold tracking-wider uppercase px-2 py-1 rounded-sm">
+                Kalkulator
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900">Konfirmasi data penawaran</h2>
+              <p className="text-sm text-slate-600 leading-relaxed wrap-anywhere">
+                Periksa atau isi angka sesuai rencana di aplikasi atau brosur.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+              <div className="lg:col-span-6 min-w-0 space-y-4">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  onChange={handleFileSelected}
+                  className="sr-only"
+                  id="screenshot-reupload"
+                />
+                {extractError && (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-950 flex items-start gap-2.5 text-sm wrap-anywhere"
+                  >
+                    <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="min-w-0">{extractError}</span>
+                  </div>
+                )}
+
+                <OfferForm
+                  embedded
+                  value={offerInput}
+                  rawFields={rawFields}
+                  onChange={handleFormChange}
+                  onSubmit={handleSubmitForm}
+                  onConfirmLessThanPrice={handleConfirmLessThanPrice}
+                  errors={errors}
+                  needsLessThanPriceConfirmation={needsConfirmation}
+                  previewTotalPaid={previewTotals.totalPaid}
+                  previewBaseAmount={previewTotals.baseAmount}
+                  sourceLabel={sourceLabel}
+                  onReset={handleReset}
+                  onUseSample={handleUseSample}
+                  onSelectScenario={(sc) => handleSelectScenario(sc, true)}
+                  onClearManual={handleClearManual}
+                  selectedScenario={selectedScenario}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+                  <button
+                    type="button"
+                    disabled={extracting}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-h-[44px] px-3 py-2 text-sm font-medium text-slate-700 hover:text-slate-900 inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    {extracting ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{extracting ? 'Membaca gambar...' : 'Unggah gambar lain'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div ref={resultSectionRef} className="lg:col-span-6 min-w-0 scroll-mt-20">
+                {result ? (
+                  <ResultCard
+                    embedded
+                    result={result}
+                    summary={summary}
+                    summaryLoading={summaryLoading}
+                    onCheckCapacity={handleCheckCapacityFromOffer}
+                    onAddToCompare={handleAddToCompare}
+                    canAddToCompare={comparedOffers.length < 3}
+                    isLoggedIn={Boolean(user)}
+                    onSaveResult={user ? () => void handleSaveResult() : undefined}
+                    savingResult={savingResult}
+                    saveMessage={saveMessage}
+                    onRequestLogin={
+                      authState === 'anonymous' ? () => setAuthModalOpen(true) : undefined
+                    }
+                  />
+                ) : (
+                  <section
+                    aria-label="Hasil perhitungan"
+                    className="min-w-0 rounded-2xl border border-slate-900/70 bg-white p-5 sm:p-6 space-y-2.5"
+                  >
+                    <p className="text-[10px] font-bold tracking-wider uppercase text-slate-500">
+                      Hasil (setelah klik hitung)
+                    </p>
+                    <h2 className="text-lg font-bold text-slate-900">Hasil akan muncul di sini</h2>
+                    <p className="text-sm text-slate-600 leading-relaxed wrap-anywhere">
+                      Periksa angka pada formulir konfirmasi. Perhitungan hanya berjalan setelah Anda
+                      menekan tombol <strong className="text-slate-900">Hitung</strong>, atau langsung
+                      pilih salah satu dari <strong className="text-slate-900">Pilih skenario contoh</strong>.
+                    </p>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Untuk cicilan bulanan, biaya awal dikurangkan dari dana yang diterima pada
+                      periode awal (t=0), sedangkan biaya rutin ditambahkan ke cicilan tiap bulan.
+                    </p>
+                  </section>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <div
+            ref={compareSectionRef}
+            className={
+              comparedOffers.length > 0
+                ? 'min-w-0 scroll-mt-20 border-t border-dashed border-slate-300 px-4 sm:px-8 py-6 sm:py-8'
+                : 'min-w-0'
+            }
+          >
+            <CompareSection
+              embedded
+              offers={comparedOffers}
+              onRemove={handleRemoveComparedOffer}
+              onClear={() => setComparedOffers([])}
+            />
+          </div>
+
+          <div
+            ref={capacitySectionRef}
+            className="min-w-0 scroll-mt-20 border-t border-dashed border-slate-300 px-4 sm:px-8 py-6 sm:py-8"
+          >
+            <CreditCapacitySection
+              embedded
+              prefillOffer={prefillCapacityOffer}
+              loadScenarioRequest={loadCapacityScenario}
+            />
+          </div>
+
+          <GuideSection>
+            <div className="space-y-3">
+              <p className="text-sm text-slate-700 leading-relaxed wrap-anywhere">
+                Alat ini tidak menilai apakah suatu tawaran murah atau mahal, dan tidak memberi
+                rekomendasi untuk mengambil atau menolak cicilan atau pinjaman. Perbandingan hanya
+                menampilkan angka dari data yang Anda masukkan. Data akun (email) dan riwayat
+                tawaran hanya disimpan bila Anda mendaftar dan menekan &quot;Simpan hasil&quot;;
+                gambar tangkapan layar tetap tidak disimpan.
+              </p>
+
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={handleUseSample}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-semibold text-slate-800 inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  onClick={() => {
+                    const sampleQ = 'Apakah tawaran ini layak diambil?';
+                    setAdviceQuery(sampleQ);
+                    runAdviceCheck(sampleQ);
+                  }}
+                  className="min-h-[44px] max-w-full px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-medium text-slate-800 transition-colors cursor-pointer text-left wrap-anywhere"
                 >
-                  <Sparkles className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                  Coba contoh
+                  Apakah tawaran ini layak diambil?
                 </button>
               </div>
 
-              {/* Extraction Error + Manual Fallback */}
-              {extractError && (
-                <div
-                  role="alert"
-                  className="p-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-950 space-y-3 wrap-anywhere"
+              <form onSubmit={handleAdviceCheckSubmit} className="flex flex-col sm:flex-row gap-2">
+                <label htmlFor="advice-check" className="sr-only">
+                  Ajukan pertanyaan tentang penawaran
+                </label>
+                <input
+                  id="advice-check"
+                  type="text"
+                  value={adviceQuery}
+                  onChange={(e) => {
+                    setAdviceQuery(e.target.value);
+                    if (adviceEmptyHint) setAdviceEmptyHint(false);
+                  }}
+                  placeholder="Contoh: Sebaiknya ambil tawaran ini atau tidak?"
+                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-700"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 whitespace-nowrap cursor-pointer shrink-0"
                 >
-                  <div className="flex items-start gap-2.5">
-                    <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="text-sm leading-relaxed min-w-0">
-                      <p className="font-semibold">Tidak dapat memproses gambar</p>
-                      <p className="mt-1">{extractError}</p>
+                  Periksa
+                </button>
+              </form>
+
+              <div aria-live="polite" className="min-w-0">
+                {adviceEmptyHint && (
+                  <p className="text-xs font-medium text-amber-800 wrap-anywhere">
+                    Ketik pertanyaan dulu, atau pilih contoh di atas.
+                  </p>
+                )}
+
+                {checkedAdviceQuestion !== null && (
+                  <div className="p-4 rounded-xl border border-slate-300 bg-slate-50 space-y-2.5 text-sm text-slate-800 leading-relaxed wrap-anywhere">
+                    <p className="text-xs text-slate-500 wrap-anywhere">
+                      Pertanyaan Anda:{' '}
+                      <span className="font-medium text-slate-700">{checkedAdviceQuestion}</span>
+                    </p>
+                    <p>
+                      {isAdviceQuestion(checkedAdviceQuestion)
+                        ? 'Alat ini tidak memberikan saran keuangan atau rekomendasi untuk mengambil atau menolak penawaran. Keputusan keuangan sepenuhnya menjadi pertimbangan Anda sendiri berdasarkan angka dan kemampuan bayar Anda.'
+                        : 'Alat ini hanya menghitung total pembayaran, selisih biaya, suku bunga per periode, bunga nominal tahunan, bunga efektif tahunan, dan jadwal pembayaran berdasarkan angka yang Anda konfirmasi. Alat ini tidak memberikan saran keuangan.'}
+                    </p>
+                    <p className="pt-2 border-t border-slate-200 text-xs text-slate-600 wrap-anywhere">
+                      <strong className="text-slate-800">Yang bisa dibantu alat ini:</strong> Hitung
+                      bunga efektif, total biaya dan jadwal bayar, serta cek kapasitas kredit;
+                      keputusan tetap di tangan Anda.
+                    </p>
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          document
+                            .getElementById('kalkulator')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className="min-h-[44px] py-2 text-xs sm:text-sm font-semibold text-slate-800 hover:text-slate-900 underline underline-offset-4 cursor-pointer text-left wrap-anywhere"
+                      >
+                        Coba hitung penawaran saya
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleOpenManual}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition-colors cursor-pointer"
-                  >
-                    Lanjut isi manual
-                  </button>
-                </div>
-              )}
-            </section>
-
-            {/* Right / Reference & Method Overview */}
-            <aside
-              id="cara-kerja"
-              className="lg:col-span-5 min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5"
-            >
-              <h2 className="text-lg font-bold text-slate-900">Yang Anda dapatkan</h2>
-              <ol className="space-y-4 text-sm text-slate-600 leading-relaxed wrap-anywhere">
-                <li>
-                  <span className="font-semibold text-slate-900 block">
-                    01. Konfirmasi angka sebelum hitung
-                  </span>
-                  Kolom kosong ditandai jelas agar Anda bisa memeriksa biaya admin, biaya rutin,
-                  dan tenor sebelum kalkulasi dijalankan.
-                </li>
-                <li>
-                  <span className="font-semibold text-slate-900 block">
-                    02. Hitungan matematis deterministik
-                  </span>
-                  Suku bunga dihitung dari arus kas bersih (bukan tebakan) menggunakan metode
-                  biseksi, termasuk pengurangan biaya awal di muka.
-                </li>
-                <li>
-                  <span className="font-semibold text-slate-900 block">
-                    03. Jadwal pembayaran lengkap &amp; fakta netral
-                  </span>
-                  Menampilkan total pembayaran, selisih biaya dalam Rupiah, bunga nominal dan
-                  efektif tahunan, serta tabel pembayaran per periode.
-                </li>
-              </ol>
-            </aside>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-6 min-w-0 space-y-4">
-              {/* Allow quick re-upload from form view too */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                onChange={handleFileSelected}
-                className="sr-only"
-                id="screenshot-reupload"
-              />
-              {extractError && (
-                <div
-                  role="alert"
-                  className="p-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-950 flex items-start gap-2.5 text-sm wrap-anywhere"
-                >
-                  <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="min-w-0">{extractError}</span>
-                </div>
-              )}
-
-              <OfferForm
-                value={offerInput}
-                rawFields={rawFields}
-                onChange={handleFormChange}
-                onSubmit={handleSubmitForm}
-                onConfirmLessThanPrice={handleConfirmLessThanPrice}
-                errors={errors}
-                needsLessThanPriceConfirmation={needsConfirmation}
-                previewTotalPaid={previewTotals.totalPaid}
-                previewBaseAmount={previewTotals.baseAmount}
-                sourceLabel={sourceLabel}
-                onReset={handleReset}
-                onUseSample={handleUseSample}
-                onSelectScenario={(sc) => handleSelectScenario(sc, true)}
-                onClearManual={handleClearManual}
-                selectedScenario={selectedScenario}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-                <button
-                  type="button"
-                  disabled={extracting}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[44px] px-3 py-2 text-sm font-medium text-teal-800 hover:text-teal-900 inline-flex items-center gap-2 cursor-pointer"
-                >
-                  {extracting ? (
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{extracting ? 'Membaca gambar...' : 'Unggah gambar lain'}</span>
-                </button>
+                )}
               </div>
             </div>
-
-            <div ref={resultSectionRef} className="lg:col-span-6 min-w-0 scroll-mt-20">
-              {result ? (
-                <ResultCard
-                  result={result}
-                  summary={summary}
-                  summaryLoading={summaryLoading}
-                  onCheckCapacity={handleCheckCapacityFromOffer}
-                  onAddToCompare={handleAddToCompare}
-                  canAddToCompare={comparedOffers.length < 3}
-                />
-              ) : (
-                <div className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 text-sm text-slate-600 space-y-3 wrap-anywhere">
-                  <h2 className="text-lg font-bold text-slate-900">Menunggu tombol Hitung</h2>
-                  <p className="leading-relaxed">
-                    Periksa angka pada formulir konfirmasi. Perhitungan hanya berjalan setelah Anda
-                    menekan tombol <strong className="text-slate-900">Hitung</strong>, atau langsung
-                    pilih salah satu dari <strong className="text-slate-900">Pilih skenario contoh</strong>.
-                  </p>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    Untuk cicilan bulanan, biaya awal dikurangkan dari dana yang diterima pada
-                    periode awal (t=0), sedangkan biaya rutin ditambahkan ke cicilan tiap bulan.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Offer comparison (session memory only) */}
-        <div ref={compareSectionRef} className="min-w-0 scroll-mt-20">
-          <CompareSection
-            offers={comparedOffers}
-            onRemove={handleRemoveComparedOffer}
-            onClear={() => setComparedOffers([])}
-          />
+          </GuideSection>
         </div>
-
-        {/* Kapasitas Kredit Section (usable standalone or connected from an offer) */}
-        <div ref={capacitySectionRef} className="min-w-0 scroll-mt-20">
-          <CreditCapacitySection
-            prefillOffer={prefillCapacityOffer}
-            loadScenarioRequest={loadCapacityScenario}
-          />
-        </div>
-
-        {/* Advice Boundary Section */}
-        <section
-          id="batas-alat"
-          aria-labelledby="batas-heading"
-          className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4"
-        >
-          <div className="flex items-start gap-3">
-            <HelpCircle className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="min-w-0">
-              <h2 id="batas-heading" className="text-base font-bold text-slate-900 wrap-anywhere">
-                Batas Alat: Hanya Fakta Angka, Bukan Saran Keuangan
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 leading-relaxed wrap-anywhere">
-                Alat ini tidak menilai apakah suatu tawaran murah atau mahal, dan tidak memberi
-                rekomendasi apakah Anda perlu mengambil atau menolak cicilan atau pinjaman.
-                Perbandingan hanya menampilkan angka. Alat ini tidak menyatakan tawaran mana yang
-                lebih baik. Perbandingan, grafik, dan proyeksi hanya menampilkan angka dari data
-                yang Anda masukkan. Padanan bunga flat adalah cara hitung alternatif untuk
-                membantu memahami angka, bukan penilaian tawaran.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const sampleQ = 'Apakah tawaran ini layak diambil?';
-                setAdviceQuery(sampleQ);
-                runAdviceCheck(sampleQ);
-              }}
-              className="min-h-[44px] max-w-full px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-medium text-slate-800 transition-colors cursor-pointer text-left wrap-anywhere"
-            >
-              Apakah tawaran ini layak diambil?
-            </button>
-          </div>
-
-          <form onSubmit={handleAdviceCheckSubmit} className="flex flex-col sm:flex-row gap-2">
-            <label htmlFor="advice-check" className="sr-only">
-              Ajukan pertanyaan tentang penawaran
-            </label>
-            <input
-              id="advice-check"
-              type="text"
-              value={adviceQuery}
-              onChange={(e) => {
-                setAdviceQuery(e.target.value);
-                if (adviceEmptyHint) setAdviceEmptyHint(false);
-              }}
-              placeholder="Contoh: Sebaiknya ambil tawaran ini atau tidak?"
-              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-700"
-            />
-            <button
-              type="submit"
-              className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 whitespace-nowrap cursor-pointer shrink-0"
-            >
-              Periksa
-            </button>
-          </form>
-
-          <div aria-live="polite" className="min-w-0">
-            {adviceEmptyHint && (
-              <p className="text-xs font-medium text-amber-800 wrap-anywhere">
-                Ketik pertanyaan dulu, atau pilih contoh di atas.
-              </p>
-            )}
-
-            {checkedAdviceQuestion !== null && (
-              <div className="p-4 rounded-xl border border-slate-300 bg-slate-50 space-y-2.5 text-sm text-slate-800 leading-relaxed wrap-anywhere">
-                <p className="text-xs text-slate-500 wrap-anywhere">
-                  Pertanyaan Anda:{' '}
-                  <span className="font-medium text-slate-700">{checkedAdviceQuestion}</span>
-                </p>
-                <p>
-                  {isAdviceQuestion(checkedAdviceQuestion)
-                    ? 'Alat ini tidak memberikan saran keuangan atau rekomendasi untuk mengambil atau menolak penawaran. Keputusan keuangan sepenuhnya menjadi pertimbangan Anda sendiri berdasarkan angka dan kemampuan bayar Anda.'
-                    : 'Alat ini hanya menghitung total pembayaran, selisih biaya, suku bunga per periode, bunga nominal tahunan, bunga efektif tahunan, dan jadwal pembayaran berdasarkan angka yang Anda konfirmasi. Alat ini tidak memberikan saran keuangan.'}
-                </p>
-                <p className="pt-2 border-t border-slate-200 text-xs text-slate-600 wrap-anywhere">
-                  <strong className="text-slate-800">Yang bisa dibantu alat ini:</strong> Hitung
-                  bunga efektif, total biaya dan jadwal bayar, serta cek kapasitas kredit;
-                  keputusan tetap di tangan Anda.
-                </p>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      document
-                        .getElementById('kalkulator')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    className="min-h-[44px] py-2 text-xs sm:text-sm font-semibold text-teal-800 hover:text-teal-900 underline underline-offset-4 cursor-pointer text-left wrap-anywhere"
-                  >
-                    Coba hitung penawaran saya
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
       </main>
 
-      <footer className={`border-t border-slate-200 bg-white ${activeDemoStep ? 'pb-40 sm:pb-24' : 'pb-20 sm:pb-6'}`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 wrap-anywhere">
-          <span>Bunga Sebenarnya · Alat hitung biaya cicilan dan pinjaman</span>
-          <span>Gambar diproses di memori dan tidak disimpan</span>
+      <footer className={`border-t-2 border-[#10100F] bg-[#F4C354] ${activeDemoStep ? 'pb-40 sm:pb-24' : 'pb-16 sm:pb-4'}`}>
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#10100F]/85 wrap-anywhere">
+          <div className="space-y-0.5">
+            <span className="block font-medium">NERACA · Alat hitung biaya cicilan dan pinjaman</span>
+            <span className="block text-[11px] text-[#10100F]/65">
+              Gambar diproses di memori dan tidak disimpan · Riwayat hanya saat Anda masuk
+            </span>
+          </div>
+          <span className="flex items-center gap-2 font-medium">
+            <a href="#batas-alat" className="underline underline-offset-2 hover:text-[#10100F]">
+              Privasi
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href="#panduan" className="underline underline-offset-2 hover:text-[#10100F]">
+              Panduan
+            </a>
+          </span>
         </div>
       </footer>
 
-      {/* Guided Presentation Stepper Bar (bottom-left) */}
       {activeDemoStep && (
         <DemoStepperBar
           step={activeDemoStep}
@@ -1059,28 +1101,26 @@ export default function App() {
         />
       )}
 
-      {/* Fixed Floating Guide Button (bottom-right) */}
-      <button
-        ref={guideTriggerRef}
-        type="button"
-        onClick={() => setGuideOpen(true)}
-        aria-label="Buka panduan penggunaan"
-        aria-haspopup="dialog"
-        aria-expanded={guideOpen}
-        className="fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-[max(1.5rem,env(safe-area-inset-right))] h-[52px] min-w-[52px] px-3.5 sm:px-4 rounded-full bg-teal-700 hover:bg-teal-800 active:scale-[0.98] text-white shadow-lg border border-teal-800/20 inline-flex items-center justify-center gap-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-700"
-      >
-        <HelpCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <span className="hidden sm:inline text-sm font-semibold whitespace-nowrap">Panduan</span>
-      </button>
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={(nextUser) => {
+          setUser(nextUser);
+          setAuthState('authenticated');
+          setSaveMessage(null);
+        }}
+      />
 
-      {/* Accessible Usage Guide Modal */}
-      <UsageGuideModal
-        open={guideOpen}
-        onClose={() => setGuideOpen(false)}
-        onTryOfferP2={handleTryOfferP2FromGuide}
-        onTryCapacityS2={handleTryCapacityS2FromGuide}
-        onStartDemo={handleStartDemo}
-        triggerRef={guideTriggerRef}
+      <HistoryPage
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        onCompare={handleHistoryCompare}
+        onAccountDeleted={() => {
+          setUser(null);
+          setAuthState('anonymous');
+          setHistoryOpen(false);
+          setSaveMessage(null);
+        }}
       />
     </div>
   );

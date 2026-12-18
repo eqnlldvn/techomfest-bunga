@@ -9,6 +9,10 @@ import {
   type CapacitySummaryPayload,
 } from './src/lib/capacity.ts';
 import { buildDeterministicSummary, validateSummaryText } from './src/lib/summaryGuard.ts';
+import { startAuthCleanupTimer } from './server/auth.ts';
+import { authRouter } from './server/routes/auth.ts';
+import { meRouter } from './server/routes/me.ts';
+import { offersRouter } from './server/routes/offers.ts';
 import type { CalculationResult, OfferInput } from './src/lib/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -169,6 +173,11 @@ async function startServer() {
   // Satu proxy hop (ngrok/Cloud Run) agar rate limit memakai IP klien, bukan IP proxy.
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '8mb' }));
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/me', meRouter);
+  app.use('/api/offers', offersRouter);
+  startAuthCleanupTimer();
 
   app.post('/api/extract', async (req, res) => {
     try {

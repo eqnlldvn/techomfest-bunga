@@ -4,10 +4,10 @@ import {
   AlertTriangle,
   Calculator,
   ChevronDown,
-  Info,
   Plus,
   RotateCcw,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { InfoPopover } from './InfoPopover.tsx';
 import { ScrollableTableContainer } from './ScrollableTableContainer.tsx';
@@ -41,6 +41,7 @@ interface CreditCapacitySectionProps {
     scrollToResult?: boolean;
     nonce: number;
   } | null;
+  embedded?: boolean;
 }
 
 const EMPTY_CAPACITY_STATE: CapacityFormState = {
@@ -63,6 +64,7 @@ function createEmptyRow(): CreditRowInput {
 export function CreditCapacitySection({
   prefillOffer,
   loadScenarioRequest,
+  embedded = false,
 }: CreditCapacitySectionProps) {
   const [formState, setFormState] = useState<CapacityFormState>(EMPTY_CAPACITY_STATE);
   const [validation, setValidation] = useState<CapacityValidationResult | null>(null);
@@ -278,17 +280,20 @@ export function CreditCapacitySection({
     <section
       id="kapasitas-kredit"
       aria-labelledby="kapasitas-heading"
-      className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-8 shadow-xs space-y-6"
+      className={
+        embedded
+          ? 'min-w-0 space-y-6'
+          : 'min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-8 shadow-xs space-y-6'
+      }
     >
       {/* Header & Controls */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
         <div className="space-y-1.5 max-w-2xl min-w-0 flex-1">
           <h2 id="kapasitas-heading" className="text-xl sm:text-2xl font-bold text-slate-900">
-            Kapasitas Kredit
+            Kapasitas kredit
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed wrap-anywhere">
-            Bandingkan seluruh cicilan kredit bulanan Anda, termasuk tawaran baru, terhadap
-            penghasilan bulanan. Semua data hanya diproses di memori browser dan tidak disimpan.
+            Patokan umum, bukan keputusan kredit.
           </p>
         </div>
 
@@ -336,15 +341,6 @@ export function CreditCapacitySection({
         </div>
       </div>
 
-      {/* Mandatory General Benchmark Disclaimer */}
-      <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-start gap-3">
-        <Info className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="text-sm text-slate-700 leading-relaxed wrap-anywhere">
-          Patokan umum, bukan keputusan kredit. Bank dan penyelenggara pinjaman juga menilai riwayat
-          kredit (SLIK), stabilitas penghasilan, dan faktor lain.
-        </p>
-      </div>
-
       <form
         className="space-y-6"
         onSubmit={(e) => {
@@ -355,15 +351,19 @@ export function CreditCapacitySection({
       >
         {/* 1. Monthly Income & Offer */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 space-y-2 min-w-0">
-            <div className="flex items-center gap-1">
-              <label
-                htmlFor="capacity-income"
-                className="text-sm font-semibold text-slate-900 wrap-anywhere"
-              >
-                Penghasilan bulanan bersih (Rp)
-              </label>
+          <div className="lg:col-span-6 min-w-0 p-4 sm:p-5 rounded-2xl border border-slate-400 bg-white text-slate-900 flex flex-col gap-2.5">
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Wallet className="w-5 h-5 shrink-0 text-slate-700" aria-hidden="true" />
+                <label
+                  htmlFor="capacity-income"
+                  className="text-sm font-bold text-slate-900 wrap-anywhere"
+                >
+                  Penghasilan bulanan bersih (Rp)
+                </label>
+              </div>
               <InfoPopover
+                tone="dark"
                 label="Penghasilan bulanan bersih"
                 description="Uang yang Anda terima tiap bulan setelah potongan. Jika tidak tetap, isi bulan terendah yang biasa Anda terima."
                 example="Contoh: Gaji bersih masuk rekening Rp 8.000.000, atau jika penghasilan harian/ojol naik-turun antara Rp 4 jt–7 jt, isi 4.000.000."
@@ -379,13 +379,13 @@ export function CreditCapacitySection({
                 setValidation(null);
               }}
               placeholder="Contoh: 8.000.000"
-              className={`w-full min-w-0 min-h-[48px] px-3.5 py-2.5 rounded-xl border text-base font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-700 ${
+              className={`w-full min-w-0 min-h-[48px] px-3.5 py-2.5 rounded-xl border text-base font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-400/30 ${
                 validation?.incomeError
-                  ? 'border-rose-500 bg-rose-50/40'
-                  : 'border-slate-300 bg-white'
+                  ? 'border-rose-300 bg-rose-50 text-rose-950'
+                  : 'border-slate-300 bg-white text-slate-900'
               }`}
             />
-            <p className="text-xs text-slate-600 leading-relaxed wrap-anywhere">
+            <p className="text-xs text-slate-500 leading-relaxed wrap-anywhere">
               Uang yang Anda terima tiap bulan setelah potongan. Jika tidak tetap, isi bulan
               terendah yang biasa Anda terima.
             </p>
@@ -405,22 +405,23 @@ export function CreditCapacitySection({
             )}
           </div>
 
-          {/* 2. Separate Block: Tawaran yang sedang dipertimbangkan */}
-          <div className="lg:col-span-6 min-w-0 p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1 min-w-0">
+          {/* 2. Tawaran yang sedang dipertimbangkan */}
+          <div className="lg:col-span-6 min-w-0 p-4 sm:p-5 rounded-2xl border border-slate-400 bg-white text-slate-900 flex flex-col gap-2.5">
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Calculator className="w-5 h-5 shrink-0 text-slate-700" aria-hidden="true" />
                 <label
                   htmlFor="capacity-offer"
-                  className="text-sm font-semibold text-slate-900 wrap-anywhere"
+                  className="text-sm font-bold text-slate-900 wrap-anywhere"
                 >
-                  Tawaran yang sedang dipertimbangkan (Rp/bulan)
+                  Cicilan tawaran baru (Rp)
                 </label>
-                <InfoPopover
-                  label="Tawaran yang sedang dipertimbangkan"
-                  description="Cicilan per bulan dari tawaran baru, termasuk biaya rutin. Kosongkan jika hanya ingin cek kondisi sekarang."
-                  example="Contoh: Cicilan Rp 500.000 ditambah biaya layanan Rp 25.000 per bulan → isi 525.000."
-                />
               </div>
+              <InfoPopover
+                label="Tawaran yang sedang dipertimbangkan"
+                description="Cicilan per bulan dari tawaran baru, termasuk biaya rutin. Kosongkan jika hanya ingin cek kondisi sekarang."
+                example="Contoh: Cicilan Rp 500.000 ditambah biaya layanan Rp 25.000 per bulan → isi 525.000."
+              />
             </div>
 
             <input
@@ -432,7 +433,7 @@ export function CreditCapacitySection({
                 setFormState((prev) => ({ ...prev, offerRaw: e.target.value }));
                 setValidation(null);
               }}
-              placeholder="Kosongkan atau 0 jika hanya cek cicilan saat ini"
+              placeholder="Terisi otomatis dari Kalkulator"
               className={`w-full min-w-0 min-h-[48px] px-3.5 py-2.5 rounded-xl border text-base font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-700 ${
                 validation?.offerError
                   ? 'border-rose-500 bg-rose-50/40'
@@ -444,7 +445,7 @@ export function CreditCapacitySection({
               cek kondisi sekarang.
             </p>
 
-            <div className="pt-1 border-t border-slate-200/70 space-y-1">
+            <div className="pt-2 border-t border-slate-100 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-800 cursor-pointer min-h-[44px]">
                   <input
@@ -523,10 +524,8 @@ export function CreditCapacitySection({
           )}
 
           {formState.credits.length === 0 ? (
-            <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 text-sm text-slate-600 leading-relaxed wrap-anywhere">
-              Belum ada kredit berjalan yang diisi. Klik <strong>Tambah kredit</strong> jika Anda
-              memiliki cicilan aktif, atau langsung tekan hitung untuk melihat rasio dari tawaran
-              baru saja.
+            <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600 leading-relaxed wrap-anywhere">
+              <span>Belum ada kredit. Boleh dikosongkan.</span>
             </div>
           ) : (
             <div className="space-y-3">
@@ -724,10 +723,10 @@ export function CreditCapacitySection({
         <div>
           <button
             type="submit"
-            className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white text-base font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-[#F4C354] hover:bg-[#E8B43C] active:scale-[0.99] text-[#10100F] border border-[#10100F] text-base font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <Calculator className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>Hitung kapasitas kredit</span>
+            <span>Hitung kapasitas</span>
           </button>
         </div>
       </form>
@@ -753,7 +752,13 @@ export function CreditCapacitySection({
           )}
 
           {/* Before / After Hero Percentages & Horizontal Bar */}
-          <div className="min-w-0 p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-4">
+          <div className="min-w-0 p-4 sm:p-5 rounded-2xl border border-slate-900/70 bg-white space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[10px] font-bold tracking-wider uppercase text-slate-500">
+                Hasil (setelah klik hitung kapasitas)
+              </p>
+              <span className="text-sm font-bold tracking-wide text-amber-600">NETRAL</span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
@@ -819,10 +824,8 @@ export function CreditCapacitySection({
                     <div
                       className={`absolute inset-y-0 left-0 transition-all duration-200 ${
                         result.afterBandId === 'gt_100'
-                          ? 'bg-rose-600'
-                          : result.afterBandId === 'gt_40_100'
-                            ? 'bg-amber-500'
-                            : 'bg-teal-700'
+                          ? 'bg-rose-500'
+                          : 'bg-[#F4C354]'
                       }`}
                       style={{ width: `${activeBarWidth}%` }}
                       aria-label={`Rasio sesudah ${result.afterPctDisplay}`}
@@ -837,10 +840,8 @@ export function CreditCapacitySection({
                   <div
                     className={`absolute inset-y-0 left-0 transition-all duration-200 ${
                       result.beforeBandId === 'gt_100'
-                        ? 'bg-rose-600'
-                        : result.beforeBandId === 'gt_40_100'
-                          ? 'bg-amber-500'
-                          : 'bg-teal-700'
+                        ? 'bg-rose-500'
+                        : 'bg-[#F4C354]'
                     }`}
                     style={{ width: `${activeBarWidth}%` }}
                     aria-label={`Rasio saat ini ${result.beforePctDisplay}`}

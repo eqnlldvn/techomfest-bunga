@@ -19,6 +19,12 @@ interface ResultCardProps {
   onCheckCapacity?: (result: CalculationResult) => void;
   onAddToCompare?: (result: CalculationResult) => void;
   canAddToCompare?: boolean;
+  isLoggedIn?: boolean;
+  onSaveResult?: () => void;
+  savingResult?: boolean;
+  saveMessage?: string | null;
+  onRequestLogin?: () => void;
+  embedded?: boolean;
 }
 
 export function ResultCard({
@@ -28,6 +34,12 @@ export function ResultCard({
   onCheckCapacity,
   onAddToCompare,
   canAddToCompare = true,
+  isLoggedIn = false,
+  onSaveResult,
+  savingResult = false,
+  saveMessage = null,
+  onRequestLogin,
+  embedded = false,
 }: ResultCardProps) {
   const totalPaidStr = formatRupiah(result.totalPaid);
   const extraCostStr = formatRupiah(result.extraCost);
@@ -45,13 +57,17 @@ export function ResultCard({
   return (
     <section
       aria-labelledby="result-heading"
-      className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-6"
+      className={
+        embedded
+          ? 'min-w-0 rounded-2xl border border-slate-900/70 bg-white p-4 sm:p-6 space-y-5'
+          : 'min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-5'
+      }
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-slate-100">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-slate-200">
         <div className="min-w-0">
-          <h2 id="result-heading" className="text-xl font-bold text-slate-900 wrap-anywhere">
-            Hasil Perhitungan
-          </h2>
+          <p id="result-heading" className="text-[10px] font-bold tracking-wider uppercase text-slate-500">
+            Hasil (setelah klik hitung)
+          </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 wrap-anywhere">
             <span>
               {result.mode === 'monthly_installment'
@@ -367,27 +383,56 @@ export function ResultCard({
       </div>
 
       {(onCheckCapacity || onAddToCompare) && (
-        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {onCheckCapacity && (
-            <button
-              type="button"
-              onClick={() => onCheckCapacity(result)}
-              className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-teal-700 bg-teal-50 hover:bg-teal-100 text-teal-900 text-sm font-semibold transition-colors cursor-pointer wrap-anywhere"
-            >
-              Cek kapasitas kredit dengan tawaran ini
-            </button>
-          )}
+        <div className="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {onAddToCompare && (
             <button
               type="button"
               disabled={!canAddToCompare}
               onClick={() => onAddToCompare(result)}
-              className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed text-slate-800 text-sm font-semibold transition-colors cursor-pointer wrap-anywhere"
+              className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-slate-400 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed text-slate-800 text-sm font-semibold transition-colors cursor-pointer wrap-anywhere"
             >
               {canAddToCompare
                 ? 'Tambah ke perbandingan'
                 : 'Perbandingan penuh (maksimal 3)'}
             </button>
+          )}
+          {onCheckCapacity && (
+            <button
+              type="button"
+              onClick={() => onCheckCapacity(result)}
+              className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-[#10100F] bg-[#F4C354] hover:bg-[#E8B43C] text-[#10100F] text-sm font-bold transition-colors cursor-pointer wrap-anywhere"
+            >
+              Cek kapasitas kredit →
+            </button>
+          )}
+        </div>
+      )}
+
+      {(onSaveResult || onRequestLogin || saveMessage) && (
+        <div className="pt-3 border-t border-slate-100 space-y-2">
+          {isLoggedIn && onSaveResult && (
+            <button
+              type="button"
+              disabled={savingResult}
+              onClick={onSaveResult}
+              className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 wrap-anywhere"
+            >
+              {savingResult ? 'Menyimpan...' : 'Simpan hasil'}
+            </button>
+          )}
+          {!isLoggedIn && onRequestLogin && (
+            <button
+              type="button"
+              onClick={onRequestLogin}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors cursor-pointer wrap-anywhere"
+            >
+              Masuk untuk menyimpan hasil ke riwayat
+            </button>
+          )}
+          {saveMessage && (
+            <p role="status" className="text-xs text-slate-600 wrap-anywhere">
+              {saveMessage}
+            </p>
           )}
         </div>
       )}

@@ -395,9 +395,12 @@ export function UsageGuideModal({
           <section id="guide-privasi" className="scroll-mt-4 pt-4 border-t border-slate-100 space-y-2">
             <h3 className="text-base font-bold text-slate-900">7. Privasi</h3>
             <p>
-              Tangkapan layar yang Anda unggah, angka penghasilan, serta daftar cicilan hanya
-              diproses sementara di memori agar perhitungan dapat berjalan. Tidak ada data yang
-              disimpan di server maupun di penyimpanan browser perangkat Anda.
+              Tanpa login, tangkapan layar yang Anda unggah, angka penghasilan, serta daftar cicilan
+              hanya diproses sementara di memori agar perhitungan dapat berjalan. Jika Anda
+              mendaftar dan menekan &quot;Simpan hasil&quot;, email dan tawaran yang Anda simpan
+              tersimpan di database. Anda dapat mengubah label, menghapus riwayat, mengunduh data
+              dalam JSON, atau menghapus seluruh akun kapan saja. Gambar tangkapan layar tetap
+              tidak disimpan.
             </p>
           </section>
 

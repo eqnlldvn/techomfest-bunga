@@ -21,7 +21,7 @@ function periodicRateText(result: CalculationResult): string {
 }
 
 const ROWS: RowDef[] = [
-  { label: 'Nilai pokok / dasar', value: (r) => formatRupiah(r.baseAmount) },
+  { label: 'Nilai pokok', value: (r) => formatRupiah(r.baseAmount) },
   {
     label: 'Tenor',
     value: (r) => `${r.tenor} ${r.tenorUnit === 'day' ? 'hari' : 'bulan'}`,
@@ -34,21 +34,21 @@ const ROWS: RowDef[] = [
         : formatRupiah(r.periodicPayment),
   },
   { label: 'Biaya awal', value: (r) => formatRupiah(r.upfrontFee) },
-  { label: 'Biaya rutin per periode', value: (r) => formatRupiah(r.recurringFee) },
   { label: 'Total dibayar', value: (r) => formatRupiah(r.totalPaid) },
+  {
+    label: 'Bunga efektif / tahun',
+    value: (r) =>
+      r.effectiveOver1000Pct
+        ? 'di atas 1.000% per tahun'
+        : formatPercent(r.effectiveAnnualRatePct),
+  },
+  { label: 'Biaya rutin per periode', value: (r) => formatRupiah(r.recurringFee) },
   { label: 'Biaya tambahan dibanding pokok', value: (r) => formatRupiah(r.extraCost) },
   { label: 'Bunga per periode', value: periodicRateText },
   {
     label: 'Bunga nominal tahunan',
     value: (r) =>
       r.nominalAnnualRatePct !== null ? formatPercent(r.nominalAnnualRatePct) : '—',
-  },
-  {
-    label: 'Bunga efektif tahunan',
-    value: (r) =>
-      r.effectiveOver1000Pct
-        ? 'di atas 1.000% per tahun'
-        : formatPercent(r.effectiveAnnualRatePct),
   },
   {
     label: 'Biaya tambahan per Rp 100.000 pokok',
@@ -78,10 +78,18 @@ export function CompareTable({ offers }: CompareTableProps) {
                 {offer.label}
               </th>
             ))}
+            {offers.length < 3 && (
+              <th
+                scope="col"
+                className="py-2.5 px-3 font-semibold text-slate-400 whitespace-nowrap min-w-[100px]"
+              >
+                Tawaran {offers.length + 1}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {ROWS.map((row) => (
+          {ROWS.map((row, rowIdx) => (
             <tr key={row.label} className="group hover:bg-slate-50/70">
               <th
                 scope="row"
@@ -97,6 +105,11 @@ export function CompareTable({ offers }: CompareTableProps) {
                   {offer.result ? row.value(offer.result) : offer.error || '—'}
                 </td>
               ))}
+              {offers.length < 3 && (
+                <td className="py-2.5 px-3 text-slate-400 align-top">
+                  {rowIdx === 0 ? '+ Tambah' : ''}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

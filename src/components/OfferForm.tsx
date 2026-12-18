@@ -26,6 +26,7 @@ interface OfferFormProps {
   onSelectScenario: (scenario: OfferScenario) => void;
   onClearManual: () => void;
   selectedScenario: OfferScenario | null;
+  embedded?: boolean;
 }
 
 function getFieldError(errors: ValidationIssue[], field: keyof OfferInput): string | null {
@@ -56,6 +57,7 @@ export function OfferForm({
   onSelectScenario,
   onClearManual,
   selectedScenario,
+  embedded = false,
 }: OfferFormProps) {
   const [scenarioMenuOpen, setScenarioMenuOpen] = useState(false);
   const scenarioMenuRef = useRef<HTMLDivElement | null>(null);
@@ -133,7 +135,11 @@ export function OfferForm({
   return (
     <section
       aria-labelledby="form-heading"
-      className="min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs"
+      className={
+        embedded
+          ? 'min-w-0'
+          : 'min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs'
+      }
     >
       <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
         <div className="min-w-0 flex-1">
@@ -778,7 +784,7 @@ export function OfferForm({
         <div className="pt-2">
           <button
             type="submit"
-            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white text-base font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#F4C354] hover:bg-[#E8B43C] active:scale-[0.99] text-[#10100F] border border-[#10100F] text-base font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <Calculator className="w-5 h-5 shrink-0" aria-hidden="true" />
             Hitung

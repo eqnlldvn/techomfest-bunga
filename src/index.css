@@ -4,6 +4,42 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Palet NERACA mengikuti acuan Canva: cream, gold, dark, sage. */
+  --color-slate-50: #f3ead7;
+  --color-slate-100: #eadfc8;
+  --color-slate-200: #ded2b8;
+  --color-slate-300: #c9bc9e;
+  --color-slate-400: #a89b7e;
+  --color-slate-500: #7c725c;
+  --color-slate-600: #5c5444;
+  --color-slate-700: #3e382d;
+  --color-slate-800: #2a261f;
+  --color-slate-900: #10100f;
+  --color-slate-950: #0a0a09;
+
+  --color-teal-50: #f6f3e4;
+  --color-teal-100: #ede8d3;
+  --color-teal-200: #dde0be;
+  --color-teal-300: #c6cf9d;
+  --color-teal-400: #b2c282;
+  --color-teal-500: #a1b56d;
+  --color-teal-600: #7e9152;
+  --color-teal-700: #10100f;
+  --color-teal-800: #2b2b23;
+  --color-teal-900: #10100f;
+  --color-teal-950: #0a0a09;
+
+  --color-amber-50: #fbf3d6;
+  --color-amber-100: #f7e7b0;
+  --color-amber-200: #f2d57c;
+  --color-amber-300: #edc453;
+  --color-amber-500: #d9a521;
+  --color-amber-600: #b78614;
+  --color-amber-700: #8a640b;
+  --color-amber-800: #6b4a00;
+  --color-amber-900: #4d3500;
+  --color-amber-950: #2e2000;
 }
 
 @layer base {

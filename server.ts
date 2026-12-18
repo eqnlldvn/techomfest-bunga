@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { createAiClient } from './server/aiClient.ts';
 import {
   buildDeterministicCapacitySummary,
   validateCapacitySummaryText,
@@ -21,9 +21,8 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const FAST_FLASH_MODEL = 'gemini-3.5-flash-lite';
 const SUMMARY_TIMEOUT_MS = 10_000;
-const EXTRACT_TIMEOUT_MS = 10_000;
+const EXTRACT_TIMEOUT_MS = 30_000;
 const EXTRACT_RATE_LIMIT_MAX = 10;
 const EXTRACT_RATE_LIMIT_WINDOW_MS = 60_000;
 
@@ -65,21 +64,6 @@ const CAPACITY_SUMMARY_SYSTEM_INSTRUCTION = [
   'Hanya nyatakan fakta dari persentase yang diberikan. DILARANG keras menggunakan kata perintah, ajakan, opini, atau saran seperti: ambil, jangan ambil, aman untuk diambil, sebaiknya, jangan, harus, seharusnya, wajib, disarankan, rekomendasi, hindari, tolak, layak, patut, atau lebih baik.',
   'PENJAGA ANGKA KETAT: Anda HANYA boleh menuliskan angka persentase yang diberikan di JSON (atau 999 jika over999 bernilai true) serta angka patokan umum 30, 35, dan 40. Jangan menuliskan angka lain atau nominal Rupiah apa pun.',
 ].join(' ');
-
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
 
 function hasValidImageMagicBytes(buffer: Buffer, mimeType: string): boolean {
   if (buffer.length < 12) {
@@ -227,7 +211,7 @@ async function startServer() {
         return;
       }
 
-      const ai = createGeminiClient();
+      const ai = createAiClient();
       if (!ai) {
         res.status(503).json({
           error:
@@ -237,90 +221,19 @@ async function startServer() {
       }
 
       let extractTimeoutId: ReturnType<typeof setTimeout> | undefined;
-      let response;
+      let responseText: string;
       try {
         const timeoutPromise = new Promise<never>((_, reject) => {
           extractTimeoutId = setTimeout(() => {
             reject(new Error('Extract timed out'));
           }, EXTRACT_TIMEOUT_MS);
         });
-        response = await Promise.race([
-          ai.models.generateContent({
-            model: FAST_FLASH_MODEL,
-            contents: {
-              parts: [
-                {
-                  inlineData: {
-                    mimeType,
-                    data: cleanedBase64,
-                  },
-                },
-                {
-                  text: 'Ekstrak angka penawaran cicilan, paylater, atau pinjaman dari gambar ini sesuai skema JSON. Gunakan null jika tidak terlihat jelas.',
-                },
-              ],
-            },
-            config: {
-              systemInstruction: EXTRACT_SYSTEM_INSTRUCTION,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  itemPrice: {
-                    type: Type.NUMBER,
-                    nullable: true,
-                    description: 'Harga barang atau pokok pinjaman dalam IDR, atau null.',
-                  },
-                  cashReceived: {
-                    type: Type.NUMBER,
-                    nullable: true,
-                    description: 'Dana bersih yang diterima dalam IDR jika berbeda dari harga, atau null.',
-                  },
-                  tenor: {
-                    type: Type.INTEGER,
-                    nullable: true,
-                    description: 'Jumlah periode tenor (bilangan bulat), atau null.',
-                  },
-                  tenorUnit: {
-                    type: Type.STRING,
-                    enum: ['month', 'day'],
-                    nullable: true,
-                    description: "Satuan tenor: 'month' atau 'day', atau null.",
-                  },
-                  installment: {
-                    type: Type.NUMBER,
-                    nullable: true,
-                    description: 'Nominal cicilan per periode dalam IDR, atau null.',
-                  },
-                  upfrontFee: {
-                    type: Type.NUMBER,
-                    nullable: true,
-                    description: 'Biaya awal/admin/provisi yang dibebankan di muka dalam IDR, atau null.',
-                  },
-                  recurringFee: {
-                    type: Type.NUMBER,
-                    nullable: true,
-                    description: 'Biaya rutin per periode di luar cicilan pokok dalam IDR, atau null.',
-                  },
-                  singlePayment: {
-                    type: Type.BOOLEAN,
-                    nullable: true,
-                    description: 'true jika pelunasan satu kali sekaligus, false jika cicilan berkala, atau null.',
-                  },
-                  totalRepayment: {
-                    type: Type.NUMBER,
-                    nullable: true,
-                    description: 'Total yang dibayar kembali untuk penawaran bayar sekali, dalam IDR, atau null.',
-                  },
-                  lateFeeNote: {
-                    type: Type.STRING,
-                    nullable: true,
-                    description: 'Catatan denda keterlambatan jika tertulis pada gambar, atau null.',
-                  },
-                },
-              },
-            },
+        responseText = await Promise.race([
+          ai.generateJson({
+            systemInstruction: EXTRACT_SYSTEM_INSTRUCTION,
+            prompt:
+              'Ekstrak angka penawaran cicilan, paylater, atau pinjaman dari gambar ini sesuai skema JSON. Gunakan null jika tidak terlihat jelas.',
+            image: { data: cleanedBase64, mimeType },
           }),
           timeoutPromise,
         ]);
@@ -330,7 +243,7 @@ async function startServer() {
         }
       }
 
-      const rawText = (response.text ?? '').trim();
+      const rawText = (responseText ?? '').trim();
       if (!rawText) {
         res.status(502).json({
           error:
@@ -374,7 +287,7 @@ async function startServer() {
     }
 
     const fallbackSummary = buildDeterministicSummary(result);
-    const ai = createGeminiClient();
+    const ai = createAiClient();
     if (!ai) {
       res.json({ summary: fallbackSummary, source: 'template' });
       return;
@@ -421,18 +334,14 @@ async function startServer() {
         });
 
         const response = await Promise.race([
-          ai.models.generateContent({
-            model: FAST_FLASH_MODEL,
-            contents: JSON.stringify(payloadForModel),
-            config: {
-              systemInstruction: SUMMARY_SYSTEM_INSTRUCTION,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-            },
+          ai.generateText({
+            systemInstruction: SUMMARY_SYSTEM_INSTRUCTION,
+            prompt: JSON.stringify(payloadForModel),
           }),
           timeoutPromise,
         ]);
 
-        const candidate = (response.text ?? '').trim();
+        const candidate = (response ?? '').trim();
         const check = validateSummaryText(candidate, result);
 
         if (check.valid) {
@@ -481,7 +390,7 @@ async function startServer() {
     };
 
     const fallbackSummary = buildDeterministicCapacitySummary(safePayload);
-    const ai = createGeminiClient();
+    const ai = createAiClient();
     if (!ai) {
       res.json({ summary: fallbackSummary, source: 'template' });
       return;
@@ -496,9 +405,9 @@ async function startServer() {
       });
 
       const response = await Promise.race([
-        ai.models.generateContent({
-          model: FAST_FLASH_MODEL,
-          contents: JSON.stringify({
+        ai.generateText({
+          systemInstruction: CAPACITY_SUMMARY_SYSTEM_INSTRUCTION,
+          prompt: JSON.stringify({
             rasioSebelum: safePayload.beforePctDisplay,
             kategoriSebelum: safePayload.beforeBandLabel,
             adaTawaranBaru: safePayload.hasOffer,
@@ -506,15 +415,11 @@ async function startServer() {
             kategoriSesudah: safePayload.afterBandLabel,
             patokanUmumPersen: [30, 35, 40],
           }),
-          config: {
-            systemInstruction: CAPACITY_SUMMARY_SYSTEM_INSTRUCTION,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-          },
         }),
         timeoutPromise,
       ]);
 
-      const candidate = (response.text ?? '').trim();
+      const candidate = (response ?? '').trim();
       const check = validateCapacitySummaryText(candidate, safePayload);
       if (check.valid) {
         res.json({ summary: candidate, source: 'ai' });

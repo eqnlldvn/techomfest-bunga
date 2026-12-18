@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Camera,
+  CheckCircle2,
   FileEdit,
   Loader2,
   Play,
@@ -186,6 +187,7 @@ export default function App() {
   const [selectedScenario, setSelectedScenario] = useState<OfferScenario | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
@@ -244,6 +246,12 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!successNotice) return;
+    const timeoutId = window.setTimeout(() => setSuccessNotice(null), 3500);
+    return () => window.clearTimeout(timeoutId);
+  }, [successNotice]);
+
   const clearCalculationState = () => {
     summaryAbortRef.current?.abort();
     summaryAbortRef.current = null;
@@ -255,6 +263,7 @@ export default function App() {
     setSummary(null);
     setSummaryLoading(false);
     setSaveMessage(null);
+    setSuccessNotice(null);
   };
 
   const runCalculation = useCallback(async (input: OfferInput, shouldScroll = true) => {
@@ -271,6 +280,7 @@ export default function App() {
     setSummaryLoading(true);
     setSummary(null);
     setSaveMessage(null);
+    setSuccessNotice('Perhitungan selesai.');
 
     if (shouldScroll) {
       window.setTimeout(() => {
@@ -325,6 +335,7 @@ export default function App() {
         setResult(null);
         setSummary(null);
         setSummaryLoading(false);
+        setSuccessNotice(null);
         return;
       }
 
@@ -340,6 +351,7 @@ export default function App() {
         setResult(null);
         setSummary(null);
         setSummaryLoading(false);
+        setSuccessNotice(null);
         return;
       }
 
@@ -533,6 +545,7 @@ export default function App() {
           payload.error ||
             'Gagal membaca angka dari tangkapan layar. Silakan isi data penawaran secara manual.',
         );
+        setSuccessNotice(null);
         return;
       }
 
@@ -540,6 +553,7 @@ export default function App() {
       setRawFields(offerInputToRawFields(payload.extracted));
       setSelectedScenario(null);
       setSourceLabel('screenshot');
+      setSuccessNotice('Data dari tangkapan layar berhasil dibaca. Periksa angka sebelum Hitung.');
     } catch {
       setExtractError(
         'Koneksi ke layanan pembacaan gambar gagal. Silakan isi data penawaran secara manual.',
@@ -831,6 +845,15 @@ export default function App() {
                     </button>
                   </div>
                 )}
+                {successNotice && (
+                  <div
+                    role="status"
+                    className="p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 flex items-start gap-2.5 text-sm wrap-anywhere max-w-xl"
+                  >
+                    <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="min-w-0">{successNotice}</span>
+                  </div>
+                )}
               </div>
 
               <div className="min-w-0 flex justify-center lg:justify-end">
@@ -876,6 +899,15 @@ export default function App() {
                     <span className="min-w-0">{extractError}</span>
                   </div>
                 )}
+                {successNotice && (
+                  <div
+                    role="status"
+                    className="p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 flex items-start gap-2.5 text-sm wrap-anywhere"
+                  >
+                    <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="min-w-0">{successNotice}</span>
+                  </div>
+                )}
 
                 <OfferForm
                   embedded
@@ -914,6 +946,15 @@ export default function App() {
               </div>
 
               <div ref={resultSectionRef} className="lg:col-span-6 min-w-0 scroll-mt-20">
+                {successNotice && (
+                  <div
+                    role="status"
+                    className="mb-3 p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 flex items-start gap-2.5 text-sm wrap-anywhere"
+                  >
+                    <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="min-w-0">{successNotice}</span>
+                  </div>
+                )}
                 {result ? (
                   <ResultCard
                     embedded

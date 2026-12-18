@@ -6,3 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+
+docs/
+
+.playwright-mcp/
+
+penawaran/

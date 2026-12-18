@@ -51,6 +51,10 @@ for i in $(seq 1 30); do
     sleep 1
 done
 
+DB_PORT="$(docker compose port db 5432 | sed 's/.*://')"
+echo "==> DB host port: ${DB_PORT}"
+sed -i "s#\(postgres://[^@]*@[^:/]*:\)[0-9]\+\(/bunga\)#\1${DB_PORT}\2#" .env
+
 if [ "$MIGRATE" -eq 1 ]; then
     echo "==> migrate"
     npm run migrate
